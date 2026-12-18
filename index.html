@@ -75,8 +75,19 @@
   .book-author { color: var(--muted); margin-left: .7em; }
   @media (max-width: 560px) { .book-author { display: none; } }
 
-  main { position: relative; min-height: 0; }
-  #page { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--paper); }
+  main { position: relative; min-height: 0; overflow: hidden; perspective: 250vw; }
+  #page, .leaf iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--paper); }
+
+  /* Page flip. The leaf is a copy of the page, hinged on its left edge: turning forward it
+     lifts off the page and swings away to show the next one; turning back it swings back
+     over the page. Past about 79° (with this perspective) it is out of sight. */
+  .leaf {
+    position: absolute; inset: 0; z-index: 1; visibility: hidden; pointer-events: none;
+    transform-origin: left center;
+    box-shadow: 0 0 3rem -.5rem var(--shadow);
+  }
+  .leaf.turning { visibility: visible; }
+  .leaf-shade { position: absolute; inset: 0; opacity: 0; background: linear-gradient(to right, rgb(0 0 0 / .03), rgb(0 0 0 / .22)); }
 
   .bottom { position: relative; }
   .progress { position: absolute; inset: 0 0 auto 0; height: 2px; background: var(--rule); }
@@ -187,6 +198,10 @@
 
   <main>
     <iframe id="page" title="Book text" sandbox="allow-same-origin"></iframe>
+    <div class="leaf" id="leaf" inert aria-hidden="true">
+      <iframe id="leaf-page" title="Turning page" tabindex="-1" sandbox="allow-same-origin"></iframe>
+      <div class="leaf-shade" id="leaf-shade"></div>
+    </div>
     <div class="scrim" id="scrim"></div>
     <nav class="toc" id="toc" aria-labelledby="toc-heading">
       <h2 id="toc-heading">Contents</h2>
@@ -643,6 +658,7 @@ function applySettings() {
     style.textContent = readerCss();
     scrollFrameTo('', fraction); // keep your place when the text reflows
   }
+  styleLeaf();
   try { localStorage.setItem('reader:settings', JSON.stringify(settings)); } catch {}
 }
 
@@ -661,6 +677,7 @@ const els = {
   dropOverlay: $('drop-overlay'), toast: $('toast'),
 };
 const frame = $('page');
+const leaf = $('leaf'), leafFrame = $('leaf-page'), leafShade = $('leaf-shade');
 
 let book = null;
 let currentPath = null;
@@ -669,7 +686,7 @@ let renderSeq = 0;
 let busy = false;
 let tocOpen = false;
 
-const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+const animated = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let toastTimer;
 function toast(message) {
@@ -717,6 +734,7 @@ function showWelcome() {
 }
 
 async function startReading() {
+  renderSeq++; // drop any page turn still under way in the previous book
   els.welcome.hidden = true;
   els.reader.hidden = false;
   setWelcome('idle');
@@ -727,11 +745,12 @@ async function startReading() {
   setToc(false);
   currentPath = null;
   currentIndex = 0;
+  pageHtml = null;
 
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(book.storageKey)); } catch {}
   if (saved && book.zip.has(saved.path)) await show(saved.path, { fraction: saved.fraction || 0 });
-  else await go(0);
+  else await show(book.spine[0]);
 }
 
 function renderToc(entries) {
@@ -769,15 +788,85 @@ function setToc(open) {
   }
 }
 
-function go(index, fraction = 0) {
-  if (!book || index < 0 || index >= book.spine.length) return;
-  return show(book.spine[index], { fraction });
+/* ---------- Turning pages ---------- */
+
+// Moves through the book run one at a time, so a page has finished turning before the
+// next turn starts. Asking for another turn hurries along the page that is turning.
+let turns = Promise.resolve();
+let pendingTurns = 0;
+
+function queueTurn(task) {
+  finishFlip();
+  pendingTurns++;
+  return turns = turns.then(task).catch(err => console.error(err)).finally(() => { pendingTurns--; });
 }
 
-async function show(path, { hash = '', fraction = 0 } = {}) {
+const show = (path, options) => queueTurn(() => render(path, options));
+const goBy = delta => queueTurn(() => goTo(currentIndex + delta));
+const turnPage = dir => queueTurn(() => turn(dir));
+
+// Animate only the turn nobody is waiting behind: a queue of key presses skips straight through.
+const flipping = () => animated() && pendingTurns <= 1;
+
+// The leaf frame holds a copy of the chapter on the page, to turn over in the flip.
+let pageHtml = null, leafHtml = null;
+let flips = [];
+const leafReady = () => pageHtml != null && leafHtml === pageHtml;
+
+function loadFrame(target, html) {
+  return new Promise(resolve => {
+    target.addEventListener('load', resolve, { once: true });
+    target.srcdoc = html;
+  });
+}
+
+async function loadLeaf(html) {
+  leafHtml = null;
+  await loadFrame(leafFrame, html);
+  leafHtml = html;
+  styleLeaf();
+}
+
+function styleLeaf() {
+  const style = leafFrame.contentDocument?.getElementById('reader-style');
+  if (style) style.textContent = readerCss();
+}
+
+// Show the leaf over the page, scrolled to `top`.
+function raiseLeaf(top) {
+  leafFrame.contentDocument.scrollingElement.scrollTop = top;
+  leaf.classList.add('turning');
+}
+
+// Forward, the leaf lifts off the page and swings away; back, it swings in and lands on it.
+function flip(dir) {
+  leaf.classList.add('turning');
+  const timing = { duration: 460, fill: 'both', easing: dir > 0 ? 'cubic-bezier(.3, .1, .65, .75)' : 'cubic-bezier(.3, .35, .55, 1)' };
+  const turned = [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-80deg)' }];
+  const shaded = [{ opacity: 0 }, { opacity: 1 }];
+  if (dir < 0) { turned.reverse(); shaded.reverse(); }
+  flips = [leaf.animate(turned, timing), leafShade.animate(shaded, timing)];
+  return Promise.all(flips.map(a => a.finished)).then(() => {}, () => {});
+}
+
+function finishFlip() { flips.forEach(a => a.finish()); }
+
+function dropLeaf() {
+  flips.forEach(a => a.cancel());
+  flips = [];
+  leaf.classList.remove('turning');
+}
+
+function goTo(index, fraction = 0) {
+  if (!book || index < 0 || index >= book.spine.length) return;
+  return render(book.spine[index], { fraction });
+}
+
+async function render(path, { hash = '', fraction = 0 } = {}) {
   if (!book) return;
   if (!book.zip.has(path)) { toast('That link points to a page that isn’t in this book.'); return; }
   const seq = ++renderSeq;
+  let forward = false;
   if (path !== currentPath) {
     let html;
     try {
@@ -788,11 +877,22 @@ async function show(path, { hash = '', fraction = 0 } = {}) {
       return;
     }
     if (seq !== renderSeq) return;
-    await new Promise(resolve => {
-      frame.addEventListener('load', resolve, { once: true });
-      frame.srcdoc = html;
-    });
-    if (seq !== renderSeq) return;
+
+    // Going forward, the page you were on turns away to show the new one underneath.
+    // Going back, the new page turns back over the one you were on.
+    const dir = currentPath && flipping() ? Math.sign((book.spineIndex.get(path) ?? Infinity) - currentIndex) : 0;
+    forward = dir > 0 && leafReady();
+    if (forward) {
+      raiseLeaf(frame.contentDocument.scrollingElement.scrollTop);
+    } else if (dir < 0) {
+      await loadLeaf(html);
+      if (seq !== renderSeq) return;
+      scrollFrameTo(hash, fraction, leafFrame);
+      await flip(-1);
+    }
+    await loadFrame(frame, html);
+    if (seq !== renderSeq) { dropLeaf(); return; }
+    pageHtml = html;
     currentPath = path;
     currentIndex = book.spineIndex.get(path) ?? currentIndex;
     wireFrame();
@@ -800,10 +900,13 @@ async function show(path, { hash = '', fraction = 0 } = {}) {
   scrollFrameTo(hash, fraction);
   updateChrome();
   savePosition();
+  if (forward) await flip(1);
+  dropLeaf();
+  if (seq === renderSeq && !leafReady()) await loadLeaf(pageHtml); // ready for the next turn
 }
 
-function scrollFrameTo(hash, fraction) {
-  const doc = frame.contentDocument;
+function scrollFrameTo(hash, fraction, view = frame) {
+  const doc = view.contentDocument;
   if (!doc?.scrollingElement) return;
   if (hash) {
     const target = doc.getElementById(hash) || doc.getElementsByName(hash)[0];
@@ -845,18 +948,24 @@ function savePosition() {
 }
 
 // Arrow keys turn a screenful at a time, and move to the next chapter at the end.
-function turnPage(dir) {
+async function turn(dir) {
   const se = frame.contentDocument?.scrollingElement;
   if (!se) return;
   const max = se.scrollHeight - se.clientHeight;
+  if (dir > 0 ? se.scrollTop >= max - 4 : se.scrollTop <= 4) return goTo(currentIndex + dir, dir > 0 ? 0 : 1);
   const step = Math.max(se.clientHeight - 60, se.clientHeight * 0.8);
+  const top = Math.min(max, Math.max(0, se.scrollTop + dir * step));
+  if (!flipping() || !leafReady()) { se.scrollTo({ top, behavior: flipping() ? 'smooth' : 'auto' }); return; }
   if (dir > 0) {
-    if (se.scrollTop >= max - 4) go(currentIndex + 1);
-    else se.scrollBy({ top: step, behavior: smooth() });
+    raiseLeaf(se.scrollTop); // a copy of this screenful turns away...
+    se.scrollTop = top;      // ...from the next one
+    await flip(1);
   } else {
-    if (se.scrollTop <= 4) go(currentIndex - 1, 1);
-    else se.scrollBy({ top: -step, behavior: smooth() });
+    leafFrame.contentDocument.scrollingElement.scrollTop = top; // the one before turns back over it
+    await flip(-1);
+    se.scrollTop = top;
   }
+  dropLeaf();
 }
 
 /* ---------- Events inside the book page ---------- */
@@ -898,8 +1007,10 @@ function onKey(e) {
   if (!book || els.reader.hidden || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.key === 'Escape' && tocOpen) { setToc(false); els.tocBtn.focus(); return; }
   if (tocOpen || e.target.closest?.('input, textarea, select, [popover], [contenteditable]')) return;
-  if (e.key === 'ArrowRight') { e.preventDefault(); turnPage(1); }
-  else if (e.key === 'ArrowLeft') { e.preventDefault(); turnPage(-1); }
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  e.preventDefault();
+  if (e.repeat && pendingTurns) return; // holding the key turns one page per flip
+  turnPage(e.key === 'ArrowRight' ? 1 : -1);
 }
 
 /* ---------- Drag and drop ---------- */
@@ -939,8 +1050,8 @@ els.fileInput.addEventListener('change', () => {
 });
 els.tocBtn.addEventListener('click', () => setToc(!tocOpen));
 els.scrim.addEventListener('click', () => setToc(false));
-els.prev.addEventListener('click', () => go(currentIndex - 1));
-els.next.addEventListener('click', () => go(currentIndex + 1));
+els.prev.addEventListener('click', () => goBy(-1));
+els.next.addEventListener('click', () => goBy(1));
 els.smaller.addEventListener('click', () => { settings.size = Math.max(MIN_SIZE, settings.size - 10); applySettings(); });
 els.larger.addEventListener('click', () => { settings.size = Math.min(MAX_SIZE, settings.size + 10); applySettings(); });
 for (const input of document.querySelectorAll('input[name="theme"], input[name="font"]')) {
