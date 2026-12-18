@@ -75,26 +75,47 @@
   .book-author { color: var(--muted); margin-left: .7em; }
   @media (max-width: 560px) { .book-author { display: none; } }
 
-  main { position: relative; min-height: 0; overflow: hidden; perspective: 250vw; }
-  #page, .leaf iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--paper); }
+  main { position: relative; min-height: 0; overflow: hidden; }
+  #page { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--paper); }
 
-  /* Page flip. The leaf is a copy of the page, hinged on its left edge: turning forward it
-     lifts off the page and swings away to show the next one; turning back it swings back
-     over the page. Past about 79° (with this perspective) it is out of sight. */
-  .leaf {
-    position: absolute; inset: 0; z-index: 1; visibility: hidden; pointer-events: none;
-    transform-origin: left center;
-    box-shadow: 0 0 3rem -.5rem var(--shadow);
+  /* Page flip. While the book page changes, copies of it (frames holding the same chapter) are
+     laid over it. The leaf is the page that turns: with one page on screen it hinges on its left
+     edge and lifts away (past about 79°, at this perspective, it is out of sight); with two it
+     turns over the spine with the next page on its back. The rest is the page that stays put. */
+  .flip { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; perspective: 250vw; }
+  .rest, .leaf { position: absolute; top: 0; bottom: 0; visibility: hidden; }
+  .rest.up, .leaf.up { visibility: visible; }
+  .rest { overflow: hidden; }
+  .leaf { transform-style: preserve-3d; }
+  .face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; box-shadow: 0 0 2.5rem -.5rem var(--shadow); }
+  .rest iframe, .face iframe { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--paper); }
+  .shade { position: absolute; inset: 0; opacity: 0; background: linear-gradient(to right, rgb(0 0 0 / .02), rgb(0 0 0 / .2)); }
+
+  .flip.one .rest, .flip.one .leaf { left: 0; width: 100%; }
+  .flip.one .leaf { transform-origin: left center; }
+  .flip.one.fwd .back, .flip.one.bwd .front { visibility: hidden; }
+
+  .flip.two .rest, .flip.two .leaf { width: 50%; }
+  .flip.two iframe { width: 200%; }
+  .flip.two.fwd .rest, .flip.two.bwd .leaf { left: 0; }
+  .flip.two.fwd .leaf, .flip.two.bwd .rest { left: 50%; }
+  .flip.two.fwd .leaf { transform-origin: left center; }
+  .flip.two.bwd .leaf { transform-origin: right center; }
+  .flip.two .back { transform: rotateY(180deg); }
+  .flip.two.fwd .front iframe, .flip.two.bwd .rest iframe, .flip.two.bwd .back iframe { left: -100%; } /* right-hand pages */
+  .flip.two.fwd .back .shade, .flip.two.bwd .front .shade { background: linear-gradient(to left, rgb(0 0 0 / .02), rgb(0 0 0 / .2)); }
+  .gutter {
+    display: none; position: absolute; inset: 0 auto 0 calc(50% - 2rem); width: 4rem;
+    background: linear-gradient(to right, transparent, rgb(0 0 0 / .05) 40%, rgb(0 0 0 / .12) 50%, rgb(0 0 0 / .05) 60%, transparent);
   }
-  .leaf.turning { visibility: visible; }
-  .leaf-shade { position: absolute; inset: 0; opacity: 0; background: linear-gradient(to right, rgb(0 0 0 / .03), rgb(0 0 0 / .22)); }
+  .flip.two .gutter { display: block; }
 
   .bottom { position: relative; }
   .progress { position: absolute; inset: 0 0 auto 0; height: 2px; background: var(--rule); }
   .progress-fill { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .2s; }
   .where { min-width: 0; display: flex; justify-content: center; align-items: baseline; gap: .75rem; }
   .chapter-name { min-width: 0; font: .95rem var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .percent { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .page-no, .percent { font-size: .8rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
   @media (max-width: 520px) { .wide { display: none; } }
 
   /* Contents drawer */
@@ -152,6 +173,36 @@
   .segmented label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
   .segmented .serif { font-family: var(--serif); font-size: .95rem; }
   .swatch input, .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+  .segmented.pair { grid-template-columns: repeat(2, 1fr); }
+  .setting-note { margin: .45rem 0 0; font-size: .78rem; color: var(--muted); }
+
+  /* Books kept in this browser: on the welcome page, and behind "Open book" */
+  .shelf { list-style: none; margin: 0; padding: 0; }
+  .shelf li { display: flex; align-items: center; }
+  .shelf-book {
+    flex: 1; min-width: 0; display: grid; gap: .1rem; padding: .5rem .7rem;
+    border: 0; border-radius: 7px; background: none; text-align: left;
+  }
+  .shelf-book:hover, .shelf-remove:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .shelf-title, .shelf-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .shelf-title { font: 1rem/1.3 var(--serif); }
+  .shelf-meta { font-size: .8rem; color: var(--muted); }
+  .shelf-book[aria-current] .shelf-title { color: var(--accent); }
+  .shelf-remove { border: 0; background: none; padding: .45rem .65rem; border-radius: 7px; color: var(--muted); font-size: 1.15rem; line-height: 1; }
+  .shelf-remove:hover { color: var(--danger); }
+  .recent { width: min(22rem, 88vw); }
+  .recent h2 { margin: 0 0 .5rem; text-align: center; font: 500 .75rem var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .recent .shelf { padding: .35rem; border-radius: 10px; background: var(--paper); box-shadow: 0 1rem 2rem -1.5rem var(--shadow); }
+  .library {
+    position: fixed; inset: calc(var(--bar) + .4rem) .5rem auto auto; margin: 0; width: min(21rem, calc(100vw - 1rem));
+    max-height: calc(100vh - var(--bar) - 1.5rem); overflow-y: auto; padding: .85rem .5rem;
+    border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink);
+    box-shadow: 0 1.25rem 2.5rem -1.25rem var(--shadow);
+  }
+  .library h2 { margin: .1rem .7rem .5rem; font: 400 1.25rem var(--serif); }
+  .library .choose { display: block; margin: .75rem .7rem .6rem; }
+  .library-empty, .library-note { margin: .25rem .7rem; font-size: .85rem; color: var(--muted); }
+  .library-note { font-size: .78rem; }
 
   /* Messages and drag-and-drop */
   .toast {
@@ -181,6 +232,10 @@
       <p class="imprint">It opens right here in your browser.<br>Nothing is uploaded.</p>
     </div>
     <p class="error" id="welcome-error" role="alert"></p>
+    <section class="recent" id="recent" aria-labelledby="recent-heading" hidden>
+      <h2 id="recent-heading">Recently opened</h2>
+      <ul class="shelf" id="recent-list"></ul>
+    </section>
   </div>
 </section>
 
@@ -192,15 +247,19 @@
     <div class="running-head"><span class="book-title" id="book-title"></span><span class="book-author" id="book-author"></span></div>
     <div class="side end">
       <button class="tool" type="button" popovertarget="display" aria-label="Display settings"><span class="aa-icon" aria-hidden="true">Aa</span></button>
-      <button class="tool" id="open-btn" type="button">Open book</button>
+      <button class="tool" id="open-btn" type="button" popovertarget="library">Open book</button>
     </div>
   </header>
 
   <main>
     <iframe id="page" title="Book text" sandbox="allow-same-origin"></iframe>
-    <div class="leaf" id="leaf" inert aria-hidden="true">
-      <iframe id="leaf-page" title="Turning page" tabindex="-1" sandbox="allow-same-origin"></iframe>
-      <div class="leaf-shade" id="leaf-shade"></div>
+    <div class="flip one" id="flip" inert aria-hidden="true">
+      <div class="rest" id="rest"><iframe id="rest-page" title="Page" tabindex="-1" sandbox="allow-same-origin"></iframe></div>
+      <div class="leaf" id="leaf">
+        <div class="face front"><iframe id="front-page" title="Page" tabindex="-1" sandbox="allow-same-origin"></iframe><div class="shade" id="front-shade"></div></div>
+        <div class="face back"><iframe id="back-page" title="Page" tabindex="-1" sandbox="allow-same-origin"></iframe><div class="shade" id="back-shade"></div></div>
+      </div>
+      <div class="gutter"></div>
     </div>
     <div class="scrim" id="scrim"></div>
     <nav class="toc" id="toc" aria-labelledby="toc-heading">
@@ -212,7 +271,7 @@
   <footer class="bar bottom">
     <div class="progress" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
     <div class="side"><button class="tool" id="prev" type="button" aria-label="Previous chapter">‹<span class="wide">&nbsp;Previous</span></button></div>
-    <div class="where"><span class="chapter-name" id="chapter-name"></span><span class="percent" id="percent"></span></div>
+    <div class="where"><span class="chapter-name" id="chapter-name"></span><span class="page-no" id="page-no"></span><span class="percent wide" id="percent"></span></div>
     <div class="side end"><button class="tool" id="next" type="button" aria-label="Next chapter"><span class="wide">Next&nbsp;</span>›</button></div>
   </footer>
 </div>
@@ -242,6 +301,22 @@
       <label><input type="radio" name="font" value="sans">Sans</label>
     </div>
   </fieldset>
+  <fieldset class="setting">
+    <legend class="setting-name">Pages</legend>
+    <div class="segmented pair">
+      <label><input type="radio" name="pages" value="one">One</label>
+      <label><input type="radio" name="pages" value="two">Two</label>
+    </div>
+    <p class="setting-note" id="pages-note" hidden>Two pages need a wider window.</p>
+  </fieldset>
+</div>
+
+<div class="library" id="library" popover>
+  <h2>Your books</h2>
+  <ul class="shelf" id="library-list"></ul>
+  <p class="library-empty" id="library-empty">Books you open will be listed here.</p>
+  <button class="choose" id="library-choose" type="button">Choose a file…</button>
+  <p class="library-note">Books stay in this browser so you can come back to them. Nothing is uploaded.</p>
 </div>
 
 <div class="drop-overlay" id="drop-overlay" hidden><span>Drop to open this book</span></div>
@@ -431,7 +506,8 @@ class Book {
     const uid = opf.documentElement.getAttribute('unique-identifier');
     const ids = metadata ? [...metadata.getElementsByTagNameNS('*', 'identifier')] : [];
     const identifier = textOf(ids.find(el => el.getAttribute('id') === uid) || ids[0]);
-    this.storageKey = 'reader:position:' + (identifier || this.title);
+    this.key = identifier || this.title;
+    this.storageKey = 'reader:position:' + this.key;
 
     this.byId = new Map();
     this.byPath = new Map();
@@ -591,6 +667,12 @@ class Book {
       await this.rewrite(out.documentElement, path);
     }
 
+    // One marks where the text ends, to count its pages; the other makes room to scroll to the last page.
+    const end = out.createElement('div'), pad = out.createElement('div');
+    end.id = 'reader-end';
+    pad.id = 'reader-pad';
+    out.body.append(end, pad);
+
     const base = out.createElement('style');
     base.textContent = BASE_CSS;
     out.head.prepend(base); // first, so the book's own styles win
@@ -608,34 +690,64 @@ class Book {
 }
 
 /* =====================================================================
-   Reader settings
+   Reader settings and page layout
    ===================================================================== */
 
 const MIN_SIZE = 70, MAX_SIZE = 200;
 const BASE_CSS = `body { font-family: ${SERIF}; line-height: 1.6; }`;
 
 const settings = (() => {
-  const defaults = { theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'light', size: 100, font: 'book' };
+  const defaults = {
+    theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'light', size: 100, font: 'book', pages: 'two',
+  };
   try { return { ...defaults, ...JSON.parse(localStorage.getItem('reader:settings')) }; } catch { return defaults; }
 })();
+
+// A chapter is laid out in columns as tall as the screen, one column per page, side by side;
+// turning a page scrolls the next screenful (one page, or a spread of two) into view.
+// Sizes are whole pixels, so pages stay exactly a screen width apart however long the chapter.
+let layout = { width: 0, height: 0, columns: 1, margin: 24 };
+
+function measureLayout() {
+  const width = Math.floor(frame.getBoundingClientRect().width);
+  const height = frame.clientHeight;
+  const base = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const columns = settings.pages === 'two' && width >= 700 && width > height ? 2 : 1;
+  // Lines are kept to about 38rem of text; anything wider becomes margin.
+  const measure = 38 * base * settings.size / 100;
+  const margin = Math.round(Math.max(base * (columns === 2 ? 2.5 : 1.5), (width / columns - measure) / 2));
+  return { width, height, columns, margin };
+}
 
 function readerCss() {
   const css = getComputedStyle(document.documentElement);
   const v = name => css.getPropertyValue(name).trim();
   const family = { serif: SERIF, sans: SANS }[settings.font];
+  const { width, columns, margin } = layout;
   return `
     :root { color-scheme: ${settings.theme === 'night' ? 'dark' : 'light'}; }
-    html { font-size: ${settings.size}% !important; background: ${v('--paper')} !important; }
+    html {
+      font-size: ${settings.size}% !important; background: ${v('--paper')} !important;
+      height: 100% !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important;
+    }
     body {
-      box-sizing: border-box; max-width: 38em; margin: 0 auto !important; padding: 2.5rem 1.5rem 3.5rem !important;
+      box-sizing: border-box !important; width: ${width}px !important; height: 100vh !important;
+      min-width: 0 !important; max-width: none !important; min-height: 0 !important; max-height: none !important;
+      margin: 0 !important; padding: 2.5rem ${margin}px 3rem !important; overflow: visible !important;
+      column-count: ${columns} !important; column-gap: ${2 * margin}px !important; column-fill: auto !important;
       overflow-wrap: break-word; color: ${v('--ink')}; background: transparent !important;
       ${family ? `font-family: ${family} !important;` : ''}
     }
+    /* Pages run left to right; right-to-left text keeps its direction within them. */
+    html[dir="rtl"] body, body[dir="rtl"] { direction: ltr !important; }
+    html[dir="rtl"] body > *, body[dir="rtl"] > * { direction: rtl; }
     ${family ? 'body :not(pre, code, kbd, samp, tt, pre *) { font-family: inherit !important; }' : ''}
-    img, svg, video, canvas { max-width: 100% !important; }
+    img, svg, video, canvas { max-width: 100% !important; max-height: calc(100vh - 5.5rem) !important; } /* fits on a page */
     img, video { height: auto; }
-    img, svg, video { max-height: calc(100vh - 6.5rem); } /* a cover fits on one screen */
     img { object-fit: contain; }
+    img, svg, video, figure { break-inside: avoid; }
+    #reader-end { display: block !important; height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; }
+    #reader-pad { position: absolute !important; top: 0; width: 1px; height: 1px; visibility: hidden; }
     a { color: ${v('--accent')}; }
     ${settings.theme !== 'light'
       ? `body :not(a, a *) { color: inherit !important; background-color: transparent !important; border-color: ${v('--rule')} !important; }`
@@ -644,22 +756,82 @@ function readerCss() {
   `;
 }
 
+// A frame showing a chapter: the book page itself, or one of the copies turned in a page flip.
+class View {
+  constructor(iframe) {
+    this.frame = iframe;
+    this.html = null;
+    this.pages = 1;
+  }
+
+  get doc() { return this.frame.contentDocument; }
+
+  async load(html) {
+    this.html = null;
+    await new Promise(resolve => {
+      this.frame.addEventListener('load', resolve, { once: true });
+      this.frame.srcdoc = html;
+    });
+    await this.doc.fonts?.ready; // where the pages break depends on the fonts
+    this.html = html;
+    this.restyle();
+  }
+
+  // Apply the reader's styles, count the pages and make room to scroll to the last of them.
+  restyle() {
+    const doc = this.doc, style = doc?.getElementById('reader-style');
+    if (!style || !layout.width) return;
+    style.textContent = readerCss();
+    const end = doc.getElementById('reader-end'), pad = doc.getElementById('reader-pad');
+    if (!end || !pad) return;
+    const x = end.getBoundingClientRect().left + doc.scrollingElement.scrollLeft;
+    this.pages = Math.max(1, Math.floor(x / (layout.width / layout.columns)) + 1);
+    pad.style.left = Math.ceil(this.pages / layout.columns) * layout.width - 1 + 'px';
+  }
+
+  // Bring the screenful that starts with `page` into view.
+  show(page) {
+    const se = this.doc.scrollingElement;
+    se.scrollTop = 0;
+    se.scrollLeft = page / layout.columns * layout.width;
+  }
+
+  pageOf(hash) {
+    const doc = this.doc;
+    const target = doc.getElementById(hash) || doc.getElementsByName(hash)[0];
+    const rect = target?.getClientRects()[0];
+    return rect ? Math.floor((rect.left + doc.scrollingElement.scrollLeft) / (layout.width / layout.columns)) : null;
+  }
+}
+
 function applySettings() {
   document.documentElement.dataset.theme = settings.theme;
   els.sizeValue.textContent = settings.size + '%';
   els.smaller.disabled = settings.size <= MIN_SIZE;
   els.larger.disabled = settings.size >= MAX_SIZE;
-  for (const input of document.querySelectorAll('input[name="theme"]')) input.checked = input.value === settings.theme;
-  for (const input of document.querySelectorAll('input[name="font"]')) input.checked = input.value === settings.font;
-
-  const style = frame.contentDocument?.getElementById('reader-style');
-  if (style) {
-    const fraction = currentFraction();
-    style.textContent = readerCss();
-    scrollFrameTo('', fraction); // keep your place when the text reflows
+  for (const input of document.querySelectorAll('input[name="theme"], input[name="font"], input[name="pages"]')) {
+    input.checked = input.value === settings[input.name];
   }
-  styleLeaf();
+  relayout(true);
   try { localStorage.setItem('reader:settings', JSON.stringify(settings)); } catch {}
+}
+
+// Lay the pages out again for a new window size or new settings, keeping your place.
+function relayout(force = false) {
+  const next = measureLayout();
+  if (!next.width) return; // the reader isn't on screen
+  if (!force && ['width', 'height', 'columns', 'margin'].every(k => next[k] === layout[k])) return;
+  const fraction = pageFraction();
+  layout = next;
+  els.flip.classList.toggle('one', layout.columns === 1);
+  els.flip.classList.toggle('two', layout.columns === 2);
+  els.pagesNote.hidden = !(settings.pages === 'two' && layout.columns === 1);
+  for (const view of views) view.restyle();
+  if (!book || !currentPath) return;
+  currentPage = snap(Math.round(fraction * (main.pages - 1)), main.pages);
+  main.show(currentPage);
+  updateChrome();
+  savePosition();
 }
 
 /* =====================================================================
@@ -670,18 +842,25 @@ const $ = id => document.getElementById(id);
 const els = {
   welcome: $('welcome'), titlePage: $('title-page'), welcomeTitle: $('welcome-title'), welcomeText: $('welcome-text'),
   welcomeError: $('welcome-error'), choose: $('choose'), fileInput: $('file-input'),
+  recent: $('recent'), recentList: $('recent-list'),
   reader: $('reader'), bookTitle: $('book-title'), bookAuthor: $('book-author'),
-  tocBtn: $('toc-btn'), toc: $('toc'), tocList: $('toc-list'), scrim: $('scrim'), openBtn: $('open-btn'),
-  prev: $('prev'), next: $('next'), chapterName: $('chapter-name'), percent: $('percent'), progressFill: $('progress-fill'),
-  smaller: $('smaller'), larger: $('larger'), sizeValue: $('size-value'),
+  tocBtn: $('toc-btn'), toc: $('toc'), tocList: $('toc-list'), scrim: $('scrim'),
+  library: $('library'), libraryList: $('library-list'), libraryEmpty: $('library-empty'), libraryChoose: $('library-choose'),
+  prev: $('prev'), next: $('next'), chapterName: $('chapter-name'), pageNo: $('page-no'), percent: $('percent'),
+  progressFill: $('progress-fill'),
+  smaller: $('smaller'), larger: $('larger'), sizeValue: $('size-value'), pagesNote: $('pages-note'),
+  flip: $('flip'), rest: $('rest'), leaf: $('leaf'), frontShade: $('front-shade'), backShade: $('back-shade'),
   dropOverlay: $('drop-overlay'), toast: $('toast'),
 };
 const frame = $('page');
-const leaf = $('leaf'), leafFrame = $('leaf-page'), leafShade = $('leaf-shade');
+const main = new View(frame);
+const rest = new View($('rest-page')), front = new View($('front-page')), back = new View($('back-page'));
+const views = [main, rest, front, back];
 
 let book = null;
 let currentPath = null;
 let currentIndex = 0;
+let currentPage = 0; // the first page on screen
 let renderSeq = 0;
 let busy = false;
 let tocOpen = false;
@@ -696,29 +875,32 @@ function toast(message) {
   toastTimer = setTimeout(() => els.toast.classList.remove('show'), 4500);
 }
 
-function setWelcome(state, fileName) {
+function setWelcome(state, name) {
   els.welcome.classList.toggle('busy', state === 'busy');
   els.welcomeTitle.textContent = state === 'busy' ? 'Opening…' : state === 'drag' ? 'Let go to open' : 'Open a book';
-  els.welcomeText.textContent = state === 'busy' ? fileName : 'Drop an EPUB file onto this page';
+  els.welcomeText.textContent = state === 'busy' ? name : 'Drop an EPUB file onto this page';
 }
 
-async function openFile(file) {
+// `kept` is the entry for the book in this browser's library, when it is opened from there.
+async function openFile(file, kept = null) {
   if (!file || busy) return;
   busy = true;
+  const name = kept?.title || file.name;
   const reading = !!book;
-  if (reading) toast(`Opening “${file.name}”…`);
-  else { els.welcomeError.textContent = ''; setWelcome('busy', file.name); }
+  if (reading) toast(`Opening “${name}”…`);
+  else { els.welcomeError.textContent = ''; setWelcome('busy', name); }
   try {
     const next = await Book.open(file);
     if (book) book.destroy();
     book = next;
     await startReading();
     if (reading) els.toast.classList.remove('show');
+    keepBook(book, file, kept);
   } catch (err) {
     console.error(err);
     const message = err instanceof ReaderError
-      ? `Couldn’t open “${file.name}”: ${err.message}`
-      : `Couldn’t open “${file.name}”. The file may be damaged.`;
+      ? `Couldn’t open “${name}”: ${err.message}`
+      : `Couldn’t open “${name}”. The file may be damaged.`;
     if (book) toast(message);
     else { showWelcome(); els.welcomeError.textContent = message; }
   } finally {
@@ -735,21 +917,22 @@ function showWelcome() {
 
 async function startReading() {
   renderSeq++; // drop any page turn still under way in the previous book
+  currentPath = null;
+  currentIndex = 0;
+  currentPage = 0;
   els.welcome.hidden = true;
   els.reader.hidden = false;
   setWelcome('idle');
+  relayout(); // the page has a size now
   document.title = book.title;
   els.bookTitle.textContent = book.title;
   els.bookAuthor.textContent = book.authors.join(', ');
   els.tocList.replaceChildren(renderToc(book.toc));
   setToc(false);
-  currentPath = null;
-  currentIndex = 0;
-  pageHtml = null;
 
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(book.storageKey)); } catch {}
-  if (saved && book.zip.has(saved.path)) await show(saved.path, { fraction: saved.fraction || 0 });
+  if (saved && book.zip.has(saved.path)) await show(saved.path, saved);
   else await show(book.spine[0]);
 }
 
@@ -808,67 +991,40 @@ const turnPage = dir => queueTurn(() => turn(dir));
 // Animate only the turn nobody is waiting behind: a queue of key presses skips straight through.
 const flipping = () => animated() && pendingTurns <= 1;
 
-// The leaf frame holds a copy of the chapter on the page, to turn over in the flip.
-let pageHtml = null, leafHtml = null;
-let flips = [];
-const leafReady = () => pageHtml != null && leafHtml === pageHtml;
-
-function loadFrame(target, html) {
-  return new Promise(resolve => {
-    target.addEventListener('load', resolve, { once: true });
-    target.srcdoc = html;
-  });
-}
-
-async function loadLeaf(html) {
-  leafHtml = null;
-  await loadFrame(leafFrame, html);
-  leafHtml = html;
-  styleLeaf();
-}
-
-function styleLeaf() {
-  const style = leafFrame.contentDocument?.getElementById('reader-style');
-  if (style) style.textContent = readerCss();
-}
-
-// Show the leaf over the page, scrolled to `top`.
-function raiseLeaf(top) {
-  leafFrame.contentDocument.scrollingElement.scrollTop = top;
-  leaf.classList.add('turning');
-}
-
-// Forward, the leaf lifts off the page and swings away; back, it swings in and lands on it.
-function flip(dir) {
-  leaf.classList.add('turning');
-  const timing = { duration: 460, fill: 'both', easing: dir > 0 ? 'cubic-bezier(.3, .1, .65, .75)' : 'cubic-bezier(.3, .35, .55, 1)' };
-  const turned = [{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-80deg)' }];
-  const shaded = [{ opacity: 0 }, { opacity: 1 }];
-  if (dir < 0) { turned.reverse(); shaded.reverse(); }
-  flips = [leaf.animate(turned, timing), leafShade.animate(shaded, timing)];
-  return Promise.all(flips.map(a => a.finished)).then(() => {}, () => {});
-}
-
-function finishFlip() { flips.forEach(a => a.finish()); }
-
-function dropLeaf() {
-  flips.forEach(a => a.cancel());
-  flips = [];
-  leaf.classList.remove('turning');
-}
-
-function goTo(index, fraction = 0) {
+function goTo(index, options) {
   if (!book || index < 0 || index >= book.spine.length) return;
-  return render(book.spine[index], { fraction });
+  return render(book.spine[index], options);
 }
 
-async function render(path, { hash = '', fraction = 0 } = {}) {
+// Keys, swipes, the wheel and the page edges turn a screenful: one page, or a spread of two.
+function turn(dir) {
+  if (!currentPath) return;
+  const next = currentPage + dir * layout.columns;
+  if (next < 0) return goTo(currentIndex - 1, { atEnd: true });
+  if (next >= main.pages) return goTo(currentIndex + 1);
+  return render(currentPath, { page: next, pages: main.pages });
+}
+
+// The first page of the screenful that holds page `p`, in a chapter of `n` pages.
+function snap(p, n) {
+  const last = (Math.ceil(n / layout.columns) - 1) * layout.columns;
+  return Math.max(0, Math.min(last, p - p % layout.columns));
+}
+
+// Where a move lands: at an anchor, at the end, on a remembered page or part of the way through.
+function landing(view, { hash = '', atEnd = false, page = null, pages = 0, fraction = 0 } = {}) {
+  let p = hash ? view.pageOf(hash) : null;
+  if (p == null) p = atEnd ? view.pages - 1 : page != null && pages === view.pages ? page : Math.round(fraction * (view.pages - 1));
+  return snap(p, view.pages);
+}
+
+async function render(path, options = {}) {
   if (!book) return;
   if (!book.zip.has(path)) { toast('That link points to a page that isn’t in this book.'); return; }
   const seq = ++renderSeq;
-  let forward = false;
-  if (path !== currentPath) {
-    let html;
+  const newChapter = path !== currentPath;
+  let html = main.html;
+  if (newChapter) {
     try {
       html = await book.page(path);
     } catch (err) {
@@ -877,50 +1033,102 @@ async function render(path, { hash = '', fraction = 0 } = {}) {
       return;
     }
     if (seq !== renderSeq) return;
+  }
 
-    // Going forward, the page you were on turns away to show the new one underneath.
-    // Going back, the new page turns back over the one you were on.
-    const dir = currentPath && flipping() ? Math.sign((book.spineIndex.get(path) ?? Infinity) - currentIndex) : 0;
-    forward = dir > 0 && leafReady();
-    if (forward) {
-      raiseLeaf(frame.contentDocument.scrollingElement.scrollTop);
-    } else if (dir < 0) {
-      await loadLeaf(html);
-      if (seq !== renderSeq) return;
-      scrollFrameTo(hash, fraction, leafFrame);
-      await flip(-1);
-    }
-    await loadFrame(frame, html);
-    if (seq !== renderSeq) { dropLeaf(); return; }
-    pageHtml = html;
+  // Pages turn forward or back by chapter order, or within a chapter by page.
+  const dir = !currentPath ? 0
+    : newChapter ? Math.sign((book.spineIndex.get(path) ?? Infinity) - currentIndex)
+    : Math.sign(landing(main, options) - currentPage);
+  const animate = dir !== 0 && flipping() && copiesReady();
+  if (animate) raiseCover(dir); // copies of the pages on screen, laid over the book page while it changes
+  if (newChapter) {
+    await Promise.all([main.load(html), animate && back.html !== html && back.load(html)]);
+    if (seq !== renderSeq) { dropCover(); return; }
     currentPath = path;
     currentIndex = book.spineIndex.get(path) ?? currentIndex;
     wireFrame();
   }
-  scrollFrameTo(hash, fraction);
+  currentPage = landing(main, options);
+  main.show(currentPage);
   updateChrome();
   savePosition();
-  if (forward) await flip(1);
-  dropLeaf();
-  if (seq === renderSeq && !leafReady()) await loadLeaf(pageHtml); // ready for the next turn
-}
-
-function scrollFrameTo(hash, fraction, view = frame) {
-  const doc = view.contentDocument;
-  if (!doc?.scrollingElement) return;
-  if (hash) {
-    const target = doc.getElementById(hash) || doc.getElementsByName(hash)[0];
-    if (target) { target.scrollIntoView({ block: 'start' }); return; }
+  if (animate) {
+    back.show(currentPage);
+    await flip(dir);
   }
-  const se = doc.scrollingElement;
-  se.scrollTop = fraction * (se.scrollHeight - se.clientHeight);
+  dropCover();
+  if (seq === renderSeq) await syncCopies(); // ready for the next turn
 }
 
-function currentFraction() {
-  const se = frame.contentDocument?.scrollingElement;
-  if (!se) return 0;
-  const max = se.scrollHeight - se.clientHeight;
-  return max > 0 ? Math.min(1, se.scrollTop / max) : 0;
+/* ---------- Page flip ---------- */
+
+// The copies hold the same chapter as the book page, so they can show any of its pages.
+// For a turn, `rest` and `front` show the pages on screen now and `back` the pages turned to.
+const copiesReady = () => main.html != null && [rest, front, back].every(view => view.html === main.html);
+
+async function syncCopies() {
+  if (main.html == null) return;
+  await Promise.all([rest, front, back].filter(view => view.html !== main.html).map(view => view.load(main.html)));
+}
+
+let flips = [];
+
+function raiseCover(dir) {
+  const two = layout.columns === 2;
+  els.flip.classList.toggle('fwd', dir > 0);
+  els.flip.classList.toggle('bwd', dir < 0);
+  rest.show(currentPage);
+  front.show(currentPage);
+  els.rest.classList.toggle('up', two || dir < 0);
+  els.leaf.classList.toggle('up', two || dir > 0);
+}
+
+// One page: forward, the page lifts off on its left edge and swings away; back, the page
+// before swings in and lands on it. Two pages: the page turns over the spine, showing the
+// next page on its back.
+function flip(dir) {
+  const two = layout.columns === 2;
+  els.leaf.classList.add('up');
+  const timing = {
+    duration: two ? 640 : 460, fill: 'both',
+    easing: two ? 'cubic-bezier(.3, .15, .25, 1)' : dir > 0 ? 'cubic-bezier(.3, .1, .65, .75)' : 'cubic-bezier(.3, .35, .55, 1)',
+  };
+  const angles = two ? [0, dir > 0 ? -180 : 180] : dir > 0 ? [0, -80] : [-80, 0];
+  const steps = [[els.leaf, angles.map(a => ({ transform: `rotateY(${a}deg)` }))]];
+  if (two) {
+    steps.push([els.frontShade, [{ opacity: 0 }, { opacity: 1, offset: .5 }, { opacity: 1 }]]);
+    steps.push([els.backShade, [{ opacity: 1 }, { opacity: 1, offset: .5 }, { opacity: 0 }]]);
+  } else if (dir > 0) {
+    steps.push([els.frontShade, [{ opacity: 0 }, { opacity: 1 }]]);
+  } else {
+    steps.push([els.backShade, [{ opacity: 1 }, { opacity: 0 }]]);
+  }
+  flips = steps.map(([el, keyframes]) => el.animate(keyframes, timing));
+  return Promise.all(flips.map(a => a.finished)).then(() => {}, () => {});
+}
+
+function finishFlip() { flips.forEach(a => a.finish()); }
+
+function dropCover() {
+  flips.forEach(a => a.cancel());
+  flips = [];
+  els.rest.classList.remove('up');
+  els.leaf.classList.remove('up');
+}
+
+/* ---------- Where you are ---------- */
+
+// How far through the chapter the first page on screen is: 0 on the first page, 1 on the last.
+function pageFraction() {
+  const n = main.pages;
+  return n > 1 ? currentPage / (n - 1) : 0;
+}
+
+function bookProgress() {
+  if (!book || !currentPath) return 0;
+  const n = main.pages, i = currentIndex;
+  const read = n > layout.columns ? Math.min(1, currentPage / (n - layout.columns)) : 0;
+  return Math.min(1, (book.starts[i] + read * book.sizes[i]) / book.total);
 }
 
 function updateChrome() {
@@ -930,13 +1138,11 @@ function updateChrome() {
   els.chapterName.textContent = entry?.label || book.title;
   for (const e of book.flatToc) e.button?.removeAttribute('aria-current');
   entry?.button?.setAttribute('aria-current', 'true');
-  updateProgress();
-}
 
-function updateProgress() {
-  if (!book) return;
-  const i = currentIndex;
-  const overall = Math.min(1, (book.starts[i] + currentFraction() * book.sizes[i]) / book.total);
+  const n = main.pages, first = currentPage + 1, last = Math.min(n, currentPage + layout.columns);
+  els.pageNo.textContent = first < last ? `Pages ${first}–${last} of ${n}` : `Page ${first} of ${n}`;
+  els.pageNo.title = 'In this chapter';
+  const overall = bookProgress();
   els.progressFill.style.transform = `scaleX(${overall})`;
   els.percent.textContent = Math.round(overall * 100) + '%';
   els.percent.title = `${Math.round(overall * 100)}% through the book`;
@@ -944,57 +1150,83 @@ function updateProgress() {
 
 function savePosition() {
   if (!book || !currentPath) return;
-  try { localStorage.setItem(book.storageKey, JSON.stringify({ path: currentPath, fraction: currentFraction() })); } catch {}
-}
-
-// Arrow keys turn a screenful at a time, and move to the next chapter at the end.
-async function turn(dir) {
-  const se = frame.contentDocument?.scrollingElement;
-  if (!se) return;
-  const max = se.scrollHeight - se.clientHeight;
-  if (dir > 0 ? se.scrollTop >= max - 4 : se.scrollTop <= 4) return goTo(currentIndex + dir, dir > 0 ? 0 : 1);
-  const step = Math.max(se.clientHeight - 60, se.clientHeight * 0.8);
-  const top = Math.min(max, Math.max(0, se.scrollTop + dir * step));
-  if (!flipping() || !leafReady()) { se.scrollTo({ top, behavior: flipping() ? 'smooth' : 'auto' }); return; }
-  if (dir > 0) {
-    raiseLeaf(se.scrollTop); // a copy of this screenful turns away...
-    se.scrollTop = top;      // ...from the next one
-    await flip(1);
-  } else {
-    leafFrame.contentDocument.scrollingElement.scrollTop = top; // the one before turns back over it
-    await flip(-1);
-    se.scrollTop = top;
-  }
-  dropLeaf();
+  const position = { path: currentPath, page: currentPage, pages: main.pages, fraction: pageFraction(), progress: bookProgress() };
+  try { localStorage.setItem(book.storageKey, JSON.stringify(position)); } catch {}
 }
 
 /* ---------- Events inside the book page ---------- */
 
-let scrollRaf = 0, saveTimer = 0;
+// Something other than a page turn scrolled the page (find in page, tabbing to a link):
+// settle on the screenful it moved to.
 function onFrameScroll() {
-  if (!scrollRaf) scrollRaf = requestAnimationFrame(() => { scrollRaf = 0; updateProgress(); });
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(savePosition, 400);
+  const se = frame.contentDocument?.scrollingElement;
+  if (!se || !currentPath) return;
+  if (se.scrollTop) se.scrollTop = 0;
+  if (Math.abs(se.scrollLeft - currentPage / layout.columns * layout.width) < 2) return;
+  currentPage = snap(Math.round(se.scrollLeft / layout.width) * layout.columns, main.pages);
+  main.show(currentPage);
+  updateChrome();
+  savePosition();
 }
 
 function onFrameClick(e) {
   const link = e.target.closest?.('a');
-  if (!link) return;
-  const href = link.getAttribute('href') ?? link.getAttributeNS(XLINK, 'href');
-  if (href == null) return;
-  e.preventDefault();
-  const target = resolveHref(href, currentPath);
-  if (target.external) {
-    if (/^(https?|mailto):/i.test(target.external)) window.open(target.external, '_blank', 'noopener,noreferrer');
+  const href = link && (link.getAttribute('href') ?? link.getAttributeNS(XLINK, 'href'));
+  if (href != null) {
+    e.preventDefault();
+    const target = resolveHref(href, currentPath);
+    if (target.external) {
+      if (/^(https?|mailto):/i.test(target.external)) window.open(target.external, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (target.path) show(target.path, { hash: target.hash });
     return;
   }
-  if (target.path) show(target.path, { hash: target.hash });
+  // A click in the outer margin of the page, or a tap on its outer third, turns the page.
+  if (e.button !== 0 || e.target.closest?.('summary, button, input, select, textarea, label, audio, video')) return;
+  if (!frame.contentWindow.getSelection().isCollapsed) return;
+  const edge = matchMedia('(pointer: coarse)').matches ? layout.width * 0.3 : layout.margin;
+  if (e.clientX < edge) turnPage(-1);
+  else if (e.clientX > layout.width - edge) turnPage(1);
+}
+
+// A flick of the wheel or trackpad turns one page; the rest of the gesture is ignored.
+let wheelSum = 0, wheelSpent = false, wheelQuiet = 0;
+function onWheel(e) {
+  if (e.ctrlKey) return; // pinch to zoom
+  e.preventDefault();
+  clearTimeout(wheelQuiet);
+  wheelQuiet = setTimeout(() => { wheelSum = 0; wheelSpent = false; }, 150);
+  if (wheelSpent) return;
+  const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  wheelSum += delta * (e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? 400 : 1);
+  if (Math.abs(wheelSum) < 40) return;
+  wheelSpent = true;
+  turnPage(Math.sign(wheelSum));
+}
+
+// A sideways swipe turns the page.
+let touchStart = null;
+function onTouchStart(e) {
+  const t = e.touches[0];
+  touchStart = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+}
+function onTouchEnd(e) {
+  const t = e.changedTouches[0];
+  if (!touchStart || !t) return;
+  const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+  touchStart = null;
+  if (!frame.contentWindow.getSelection().isCollapsed) return;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) turnPage(dx < 0 ? 1 : -1);
 }
 
 function wireFrame() {
   const doc = frame.contentDocument;
   doc.addEventListener('click', onFrameClick);
   doc.addEventListener('keydown', onKey);
+  doc.addEventListener('wheel', onWheel, { passive: false });
+  doc.addEventListener('touchstart', onTouchStart, { passive: true });
+  doc.addEventListener('touchend', onTouchEnd, { passive: true });
   doc.addEventListener('dragenter', onDragOver);
   doc.addEventListener('dragover', onDragOver);
   doc.addEventListener('drop', onDrop);
@@ -1003,14 +1235,21 @@ function wireFrame() {
 
 /* ---------- Keyboard ---------- */
 
+const TURN_KEYS = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 };
+
 function onKey(e) {
   if (!book || els.reader.hidden || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.key === 'Escape' && tocOpen) { setToc(false); els.tocBtn.focus(); return; }
   if (tocOpen || e.target.closest?.('input, textarea, select, [popover], [contenteditable]')) return;
-  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  let dir = TURN_KEYS[e.key];
+  if (!dir) return;
+  if (e.key === ' ') {
+    if (e.target.closest?.('button, a, summary')) return; // Space presses those
+    if (e.shiftKey) dir = -1;
+  }
   e.preventDefault();
-  if (e.repeat && pendingTurns) return; // holding the key turns one page per flip
-  turnPage(e.key === 'ArrowRight' ? 1 : -1);
+  if (e.repeat && pendingTurns) return; // holding a key turns one page per flip
+  turnPage(dir);
 }
 
 /* ---------- Drag and drop ---------- */
@@ -1040,10 +1279,118 @@ function onDrop(e) {
   openFile(e.dataTransfer.files[0]);
 }
 
+/* ---------- Books kept in this browser ---------- */
+
+// The books you open are kept in this browser (in IndexedDB), so the reader can take you back
+// to the one you were reading, and to the others you've opened.
+const KEEP_BOOKS = 20;
+
+const library = (() => {
+  let opening = null;
+  const db = () => opening ??= new Promise((resolve, reject) => {
+    const req = indexedDB.open('book-reader', 1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore('books', { keyPath: 'key' }); // title, authors, when last opened
+      req.result.createObjectStore('files'); // the .epub files themselves
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  async function transact(mode, work) {
+    const tx = (await db()).transaction(['books', 'files'], mode);
+    const request = work(tx.objectStore('books'), tx.objectStore('files'));
+    return new Promise((resolve, reject) => {
+      tx.oncomplete = () => resolve(request?.result);
+      tx.onerror = tx.onabort = () => reject(tx.error);
+    });
+  }
+  return {
+    list: () => transact('readonly', books => books.getAll()).then(all => all.sort((a, b) => b.opened - a.opened)),
+    file: key => transact('readonly', (books, files) => files.get(key)),
+    touch: entry => transact('readwrite', books => { books.put({ ...entry, opened: Date.now() }); }),
+    remove: key => transact('readwrite', (books, files) => { books.delete(key); files.delete(key); }),
+    async add(opened, file) {
+      await transact('readwrite', (books, files) => {
+        books.put({ key: opened.key, title: opened.title, authors: opened.authors, opened: Date.now() });
+        files.put(file, opened.key);
+      });
+      for (const old of (await this.list()).slice(KEEP_BOOKS)) await this.remove(old.key);
+    },
+  };
+})();
+
+async function keepBook(opened, file, kept) {
+  try {
+    if (kept?.key === opened.key) await library.touch(kept);
+    else await library.add(opened, file);
+  } catch (err) {
+    console.warn('Could not keep this book in the browser', err);
+  }
+  renderShelves();
+}
+
+async function renderShelves() {
+  let entries = [];
+  try { entries = await library.list(); } catch (err) { console.warn('The books kept in this browser are unavailable', err); }
+  els.recentList.replaceChildren(...entries.map(shelfItem));
+  els.libraryList.replaceChildren(...entries.map(shelfItem));
+  els.recent.hidden = !entries.length;
+  els.libraryEmpty.hidden = entries.length > 0;
+  return entries;
+}
+
+function shelfItem(entry) {
+  const li = document.createElement('li');
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'shelf-book';
+  const title = document.createElement('span');
+  title.className = 'shelf-title';
+  title.textContent = entry.title;
+  const about = document.createElement('span');
+  about.className = 'shelf-meta';
+  let progress = null;
+  try { progress = JSON.parse(localStorage.getItem('reader:position:' + entry.key))?.progress; } catch {}
+  about.textContent = [entry.authors?.join(', '), progress != null && `${Math.round(progress * 100)}%`].filter(Boolean).join(' · ');
+  open.append(title, about);
+  if (book?.key === entry.key) open.setAttribute('aria-current', 'true');
+  open.addEventListener('click', () => openKept(entry));
+
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'shelf-remove';
+  remove.textContent = '×';
+  remove.title = 'Remove from this browser';
+  remove.setAttribute('aria-label', `Remove “${entry.title}” from this browser`);
+  remove.addEventListener('click', async () => {
+    try { await library.remove(entry.key); } catch (err) { console.warn('Could not remove the book', err); }
+    renderShelves();
+  });
+  li.append(open, remove);
+  return li;
+}
+
+async function openKept(entry) {
+  if (els.library.matches(':popover-open')) els.library.hidePopover();
+  if (book?.key === entry.key) return;
+  let file = null;
+  try { file = await library.file(entry.key); } catch (err) { console.warn('Could not read the book', err); }
+  if (file) return openFile(file, entry);
+  const message = `“${entry.title}” couldn’t be read from this browser’s storage. Open the file again.`;
+  if (book) toast(message); else els.welcomeError.textContent = message;
+}
+
+// Coming back: open the book you were reading, at your page.
+async function reopenLastBook() {
+  const [last] = await renderShelves();
+  if (last && !book && !busy) await openKept(last);
+}
+
 /* ---------- Wiring ---------- */
 
 els.titlePage.addEventListener('click', () => { if (!busy) els.fileInput.click(); });
-els.openBtn.addEventListener('click', () => els.fileInput.click());
+els.libraryChoose.addEventListener('click', () => { els.library.hidePopover(); els.fileInput.click(); });
+els.library.addEventListener('toggle', e => { if (e.newState === 'open') renderShelves(); });
 els.fileInput.addEventListener('change', () => {
   openFile(els.fileInput.files[0]);
   els.fileInput.value = '';
@@ -1054,7 +1401,7 @@ els.prev.addEventListener('click', () => goBy(-1));
 els.next.addEventListener('click', () => goBy(1));
 els.smaller.addEventListener('click', () => { settings.size = Math.max(MIN_SIZE, settings.size - 10); applySettings(); });
 els.larger.addEventListener('click', () => { settings.size = Math.min(MAX_SIZE, settings.size + 10); applySettings(); });
-for (const input of document.querySelectorAll('input[name="theme"], input[name="font"]')) {
+for (const input of document.querySelectorAll('input[name="theme"], input[name="font"], input[name="pages"]')) {
   input.addEventListener('change', () => { settings[input.name] = input.value; applySettings(); });
 }
 document.addEventListener('keydown', onKey);
@@ -1063,8 +1410,10 @@ window.addEventListener('dragover', onDragOver);
 window.addEventListener('drop', onDrop);
 window.addEventListener('pagehide', savePosition);
 document.addEventListener('visibilitychange', () => { if (document.hidden) savePosition(); });
+new ResizeObserver(() => relayout()).observe(frame);
 
 applySettings();
+reopenLastBook();
 </script>
 </body>
 </html>
