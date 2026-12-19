@@ -77,6 +77,7 @@
 
   main { position: relative; min-height: 0; overflow: hidden; }
   #page { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--paper); }
+  #measure-page { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; visibility: hidden; pointer-events: none; }
 
   /* Page flip. While the book page changes, copies of it (frames holding the same chapter) are
      laid over it. The leaf is the page that turns: with one page on screen it hinges on its left
@@ -252,6 +253,7 @@
   </header>
 
   <main>
+    <iframe id="measure-page" tabindex="-1" inert aria-hidden="true" sandbox="allow-same-origin"></iframe>
     <iframe id="page" title="Book text" sandbox="allow-same-origin"></iframe>
     <div class="flip one" id="flip" inert aria-hidden="true">
       <div class="rest" id="rest"><iframe id="rest-page" title="Page" tabindex="-1" sandbox="allow-same-origin"></iframe></div>
@@ -538,13 +540,25 @@ class Book {
 
     this.toc = await this.readToc(spine);
     const flat = [];
-    const walk = list => list.forEach(entry => { flat.push(entry); walk(entry.children); });
-    walk(this.toc);
-    const firstForPath = new Map();
-    for (const entry of flat) if (entry.path && !firstForPath.has(entry.path)) firstForPath.set(entry.path, entry);
-    let last = null;
-    this.tocAt = this.spine.map(path => (last = firstForPath.get(path) || last)); // contents entry for each chapter
+    const walk = (list, depth) => list.forEach(entry => { entry.depth = depth; flat.push(entry); walk(entry.children, depth + 1); });
+    walk(this.toc, 0);
     this.flatToc = flat;
+    // The contents entries in the book's files, in reading order as far as the contents tell.
+    this.chapters = flat.filter(entry => this.spineIndex.has(entry.path))
+      .sort((a, b) => this.spineIndex.get(a.path) - this.spineIndex.get(b.path));
+
+    // A book converted without its page breaks runs each chapter on from the last. When the
+    // contents show its chapters aren't in files of their own, they start on a new page here.
+    const filesPerEntry = depth => {
+      const at = this.chapters.filter(entry => entry.depth === depth);
+      return at.length ? new Set(at.map(entry => entry.path)).size / at.length : 1;
+    };
+    let breakDepth = -1;
+    while (breakDepth < 1 && filesPerEntry(breakDepth + 1) < 0.5) breakDepth++;
+    this.breaks = new Map(); // file -> anchors that start a chapter there
+    for (const entry of this.chapters) {
+      if (entry.depth <= breakDepth && entry.hash) this.breaks.set(entry.path, [...this.breaks.get(entry.path) || [], entry.hash]);
+    }
   }
 
   async checkDrm() {
@@ -665,6 +679,7 @@ class Book {
         out.body.append(out.importNode(root, true)); // e.g. a chapter that is a bare SVG
       }
       await this.rewrite(out.documentElement, path);
+      this.markChapters(out, path);
     }
 
     // One marks where the text ends, to count its pages; the other makes room to scroll to the last page.
@@ -681,6 +696,32 @@ class Book {
     reader.textContent = readerCss();
     out.head.append(reader); // last, so layout and colour settings win
     return '<!DOCTYPE html>\n' + out.documentElement.outerHTML;
+  }
+
+  // Mark the block each chapter in `breaks` begins with, to start a new page there: only when
+  // the chapter's anchor opens that block, and there is something to read since the last one.
+  markChapters(doc, path) {
+    const targets = (this.breaks.get(path) || [])
+      .map(hash => doc.getElementById(hash) || doc.getElementsByName(hash)[0])
+      .filter(Boolean)
+      .sort((a, b) => a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+    const range = doc.createRange();
+    const hasContent = () => !!range.toString().trim() || !!range.cloneContents().querySelector('img, svg, video');
+    let last = null;
+    for (const target of targets) {
+      const block = target.closest('p, div, section, article, header, aside, h1, h2, h3, h4, h5, h6, blockquote, figure, li, table');
+      if (!block) continue;
+      if (block !== target) {
+        range.setStart(block, 0);
+        range.setEndBefore(target);
+        if (hasContent()) continue;
+      }
+      if (last) range.setStartBefore(last); else range.setStart(doc.body, 0);
+      range.setEndBefore(block);
+      if (!hasContent()) continue;
+      block.classList.add('reader-chapter');
+      last = block;
+    }
   }
 
   destroy() {
@@ -742,10 +783,12 @@ function readerCss() {
     html[dir="rtl"] body, body[dir="rtl"] { direction: ltr !important; }
     html[dir="rtl"] body > *, body[dir="rtl"] > * { direction: rtl; }
     ${family ? 'body :not(pre, code, kbd, samp, tt, pre *) { font-family: inherit !important; }' : ''}
-    img, svg, video, canvas { max-width: 100% !important; max-height: calc(100vh - 5.5rem) !important; } /* fits on a page */
+    /* Fits on a page, with room left for the line and paragraph around it. */
+    img, svg, video, canvas { max-width: 100% !important; max-height: calc(100vh - 5.5rem - 2em) !important; }
     img, video { height: auto; }
     img { object-fit: contain; }
     img, svg, video, figure { break-inside: avoid; }
+    .reader-chapter { break-before: column !important; }
     #reader-end { display: block !important; height: 0 !important; margin: 0 !important; padding: 0 !important; border: 0 !important; }
     #reader-pad { position: absolute !important; top: 0; width: 1px; height: 1px; visibility: hidden; }
     a { color: ${v('--accent')}; }
@@ -827,6 +870,7 @@ function relayout(force = false) {
   els.flip.classList.toggle('two', layout.columns === 2);
   els.pagesNote.hidden = !(settings.pages === 'two' && layout.columns === 1);
   for (const view of views) view.restyle();
+  repaginate();
   if (!book || !currentPath) return;
   currentPage = snap(Math.round(fraction * (main.pages - 1)), main.pages);
   main.show(currentPage);
@@ -924,6 +968,7 @@ async function startReading() {
   els.reader.hidden = false;
   setWelcome('idle');
   relayout(); // the page has a size now
+  repaginate(true);
   document.title = book.title;
   els.bookTitle.textContent = book.title;
   els.bookAuthor.textContent = book.authors.join(', ');
@@ -985,8 +1030,11 @@ function queueTurn(task) {
 }
 
 const show = (path, options) => queueTurn(() => render(path, options));
-const goBy = delta => queueTurn(() => goTo(currentIndex + delta));
 const turnPage = dir => queueTurn(() => turn(dir));
+const goChapter = dir => queueTurn(() => {
+  const entry = chapterAround(dir);
+  if (entry) return render(entry.path, { hash: entry.hash });
+});
 
 // Animate only the turn nobody is waiting behind: a queue of key presses skips straight through.
 const flipping = () => animated() && pendingTurns <= 1;
@@ -1124,24 +1172,63 @@ function pageFraction() {
   return n > 1 ? currentPage / (n - 1) : 0;
 }
 
+// The pages on screen, numbered through the whole book, once it has been measured.
+function bookPages() {
+  if (!paging || !currentPath) return null;
+  const sum = list => list.reduce((a, b) => a + b, 0);
+  const before = sum(paging.pages.slice(0, currentIndex)), after = sum(paging.pages.slice(currentIndex + 1));
+  return { first: before + currentPage + 1, last: before + Math.min(main.pages, currentPage + layout.columns), total: before + main.pages + after };
+}
+
 function bookProgress() {
   if (!book || !currentPath) return 0;
+  const pages = bookPages();
+  if (pages) return pages.last / pages.total;
+  // Until then, from how much of the book's text comes before.
   const n = main.pages, i = currentIndex;
   const read = n > layout.columns ? Math.min(1, currentPage / (n - layout.columns)) : 0;
   return Math.min(1, (book.starts[i] + read * book.sizes[i]) / book.total);
 }
 
+/* ---------- Chapters ---------- */
+
+// The page a contents entry starts on in its file: known for the file on screen, and for the
+// others once the book has been measured.
+function entryPage(entry) {
+  if (entry.path === currentPath) return entry.hash ? main.pageOf(entry.hash) ?? 0 : 0;
+  return paging?.starts.get(entry) ?? null;
+}
+
+// The contents entries in reading order, and which of them you're in: the last to start on or
+// before the pages on screen. With `dir`, the chapter before or after that one instead.
+function chapterAround(dir = 0) {
+  if (!book || !currentPath) return null;
+  const marks = book.chapters.map(entry => ({ entry, i: book.spineIndex.get(entry.path), p: entryPage(entry) }))
+    .sort((a, b) => a.i - b.i || (a.p ?? 0) - (b.p ?? 0));
+  const end = currentPage + layout.columns - 1; // the last page on screen
+  const k = marks.findLastIndex(m => m.i < currentIndex || (m.i === currentIndex && m.p <= end));
+  if (dir > 0) return marks[k + 1]?.entry || null;
+  if (dir === 0 || k < 0) return marks[k]?.entry || null;
+  // Back: the one before, skipping any that start on the same screen as this one.
+  const here = marks[k], screen = p => p - p % layout.columns;
+  for (let j = k - 1; j >= 0; j--) {
+    const m = marks[j];
+    if (m.i !== here.i || m.p == null || screen(m.p) < screen(here.p)) return m.entry;
+  }
+  return null;
+}
+
 function updateChrome() {
-  const entry = book.tocAt[currentIndex];
-  els.prev.disabled = currentIndex <= 0;
-  els.next.disabled = currentIndex >= book.spine.length - 1;
+  const entry = chapterAround();
+  els.prev.disabled = !chapterAround(-1);
+  els.next.disabled = !chapterAround(1);
   els.chapterName.textContent = entry?.label || book.title;
   for (const e of book.flatToc) e.button?.removeAttribute('aria-current');
   entry?.button?.setAttribute('aria-current', 'true');
 
-  const n = main.pages, first = currentPage + 1, last = Math.min(n, currentPage + layout.columns);
-  els.pageNo.textContent = first < last ? `Pages ${first}–${last} of ${n}` : `Page ${first} of ${n}`;
-  els.pageNo.title = 'In this chapter';
+  const pages = bookPages();
+  els.pageNo.textContent = !pages ? ''
+    : pages.first < pages.last ? `Pages ${pages.first}–${pages.last} of ${pages.total}` : `Page ${pages.first} of ${pages.total}`;
   const overall = bookProgress();
   els.progressFill.style.transform = `scaleX(${overall})`;
   els.percent.textContent = Math.round(overall * 100) + '%';
@@ -1152,6 +1239,46 @@ function savePosition() {
   if (!book || !currentPath) return;
   const position = { path: currentPath, page: currentPage, pages: main.pages, fraction: pageFraction(), progress: bookProgress() };
   try { localStorage.setItem(book.storageKey, JSON.stringify(position)); } catch {}
+}
+
+/* ---------- Measuring the whole book ---------- */
+
+// To number the pages through the book, and know where each chapter starts, each of its files is
+// laid out, out of sight, at the current page size. That happens between page turns, and again
+// whenever the size of the pages changes.
+const measure = new View($('measure-page'));
+let paging = null; // { pages: [pages in each file], starts: Map(contents entry -> page in its file) }
+let pagingKey = '', pagingRun = 0, pagingTimer = 0;
+
+function repaginate(force = false) {
+  const key = JSON.stringify([layout, settings.size, settings.font]);
+  if (!force && key === pagingKey) return;
+  pagingKey = key;
+  pagingRun++;
+  paging = null;
+  clearTimeout(pagingTimer);
+  if (book) pagingTimer = setTimeout(paginate, 500); // once a resize has settled
+}
+
+async function paginate() {
+  const run = pagingRun, measuring = book;
+  const idle = () => new Promise(resolve => window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 500 }) : setTimeout(resolve, 20));
+  const result = { pages: [], starts: new Map() };
+  for (const path of measuring.spine) {
+    await turns;
+    await idle();
+    if (run !== pagingRun) return;
+    const html = await measuring.page(path).catch(() => null);
+    if (run !== pagingRun) return;
+    if (html) await measure.load(html);
+    if (run !== pagingRun) return;
+    result.pages.push(html ? measure.pages : 1);
+    for (const entry of measuring.chapters) {
+      if (entry.path === path) result.starts.set(entry, html && entry.hash ? measure.pageOf(entry.hash) ?? 0 : 0);
+    }
+  }
+  paging = result;
+  if (currentPath) { updateChrome(); savePosition(); }
 }
 
 /* ---------- Events inside the book page ---------- */
@@ -1397,8 +1524,8 @@ els.fileInput.addEventListener('change', () => {
 });
 els.tocBtn.addEventListener('click', () => setToc(!tocOpen));
 els.scrim.addEventListener('click', () => setToc(false));
-els.prev.addEventListener('click', () => goBy(-1));
-els.next.addEventListener('click', () => goBy(1));
+els.prev.addEventListener('click', () => goChapter(-1));
+els.next.addEventListener('click', () => goChapter(1));
 els.smaller.addEventListener('click', () => { settings.size = Math.max(MIN_SIZE, settings.size - 10); applySettings(); });
 els.larger.addEventListener('click', () => { settings.size = Math.min(MAX_SIZE, settings.size + 10); applySettings(); });
 for (const input of document.querySelectorAll('input[name="theme"], input[name="font"], input[name="pages"]')) {
