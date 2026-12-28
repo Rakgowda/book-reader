@@ -12,4 +12,35 @@ Open the page, then drop an `.epub` file onto it or click **Choose a file**. The
 - Remembers the books you've opened and your page in each: the book you were reading opens again when you come back, and **Open book** lists the others. Books are kept in this browser only (the last 20)
 - Turn pages with **←** / **→** (or **↑** / **↓**, **Page Up** / **Page Down**, **Space**), the mouse wheel or trackpad, a click in the page margin, or a swipe or tap on the page edge on a touch screen
 
-It's a single `index.html` with no dependencies. You can also open it straight from disk. It needs a recent browser (Chrome/Edge 103+, Firefox 113+, Safari 16.4+). DRM-protected books can't be opened.
+The page is a single `index.html` with no dependencies. You can also open it straight from disk. It needs a recent browser (Chrome/Edge 103+, Firefox 113+, Safari 16.4+). DRM-protected books can't be opened.
+
+## Apps
+
+The same reader also comes as an app, built from this `index.html`:
+
+- **Desktop** (Windows, macOS, Linux), with [Electron](https://www.electronjs.org/). Open `.epub` files by double-clicking them or with **Open with**, or with **File › Open Book…** (Ctrl+O / ⌘O). Your books and places are kept by the app.
+- **iPhone, iPad and Android**, with [Capacitor](https://capacitorjs.com/).
+
+### Getting the apps
+
+Every change is built on GitHub: open the **Actions** tab, pick the latest **Build apps** run, and download from **Artifacts**:
+
+- `desktop-Windows` (installer), `desktop-macOS` (`.dmg` for Apple silicon and Intel), `desktop-Linux` (AppImage and `.deb`)
+- `android-apk`: install it on a phone that allows apps from outside the Play Store
+- `ios-simulator-app`: runs in Xcode's iOS Simulator only
+
+The builds aren't signed. On Windows, choose **More info › Run anyway**. On macOS, open the app once, then choose **Open Anyway** under **System Settings › Privacy & Security**. To put the app on a real iPhone, or in the App Store or Play Store, it has to be signed with your own Apple or Google developer account (in Xcode or Android Studio).
+
+### Building them yourself
+
+You need [Node.js](https://nodejs.org/) 24 or later. Run `npm install` once, then:
+
+| | |
+|---|---|
+| `npm start` | run the desktop app |
+| `npm run dist` | make the desktop installer for this computer, in `dist/` |
+| `npm run android` | open the Android app in Android Studio, to run or build it |
+| `npm run ios` | open the iOS app in Xcode (on a Mac), to run or build it |
+| `npm run sync` | copy a changed `index.html` into the iOS and Android apps |
+
+The app icon and launch screens are drawn in `assets/` (and `electron/icon.png` for desktop). After changing them, run `npx @capacitor/assets generate --iconBackgroundColor '#2b4c7e' --iconBackgroundColorDark '#2b4c7e' --splashBackgroundColor '#fcfcfa' --splashBackgroundColorDark '#17191d'`.

@@ -2,13 +2,16 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Book reader</title>
 <style>
   :root {
     --serif: "Iowan Old Style", Charter, "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --bar: 3rem;
+    /* Room for a notch, rounded corners or the phone's own bars, where there are any. */
+    --inset-top: env(safe-area-inset-top, 0px); --inset-right: env(safe-area-inset-right, 0px);
+    --inset-bottom: env(safe-area-inset-bottom, 0px); --inset-left: env(safe-area-inset-left, 0px);
   }
   [data-theme="light"] {
     --paper: #fcfcfa; --desk: #e8e7e3; --ink: #1e2026; --muted: #646973; --rule: #e1e0db;
@@ -32,7 +35,10 @@
   [hidden] { display: none !important; }
 
   /* ---------- Welcome: a blank title page waiting for a book ---------- */
-  .welcome { min-height: 100%; display: grid; place-items: center; padding: 3rem 1.25rem; background: var(--desk); }
+  .welcome {
+    min-height: 100%; display: grid; place-items: center; background: var(--desk);
+    padding: calc(3rem + var(--inset-top)) calc(1.25rem + var(--inset-right)) calc(3rem + var(--inset-bottom)) calc(1.25rem + var(--inset-left));
+  }
   .welcome-inner { display: grid; justify-items: center; gap: 1.75rem; }
   .title-page {
     position: relative; width: min(20rem, 80vw); aspect-ratio: 2 / 3;
@@ -60,9 +66,12 @@
   .welcome .error:empty { display: none; }
 
   /* ---------- Reader ---------- */
-  .reader { height: 100%; display: grid; grid-template-rows: var(--bar) minmax(0, 1fr) var(--bar); }
-  .bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: 0 .5rem; background: var(--paper); }
-  .top { border-bottom: 1px solid var(--rule); }
+  .reader { height: 100%; display: grid; grid-template-rows: calc(var(--bar) + var(--inset-top)) minmax(0, 1fr) calc(var(--bar) + var(--inset-bottom)); }
+  .bar {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem;
+    padding: 0 calc(.5rem + var(--inset-right)) 0 calc(.5rem + var(--inset-left)); background: var(--paper);
+  }
+  .top { border-bottom: 1px solid var(--rule); padding-top: var(--inset-top); }
   .side { display: flex; gap: .15rem; }
   .side.end { justify-content: flex-end; }
   @media (min-width: 720px) { .side { min-width: 11rem; } }
@@ -75,7 +84,7 @@
   .book-author { color: var(--muted); margin-left: .7em; }
   @media (max-width: 560px) { .book-author { display: none; } }
 
-  main { position: relative; min-height: 0; overflow: hidden; }
+  main { position: relative; min-height: 0; overflow: hidden; margin: 0 var(--inset-right) 0 var(--inset-left); }
   #page { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--paper); }
   #measure-page { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; visibility: hidden; pointer-events: none; }
 
@@ -111,7 +120,7 @@
   }
   .flip.two .gutter { display: block; }
 
-  .bottom { position: relative; }
+  .bottom { position: relative; padding-bottom: var(--inset-bottom); }
   .progress { position: absolute; inset: 0 0 auto 0; height: 2px; background: var(--rule); }
   .progress-fill { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .2s; }
   .where { min-width: 0; display: flex; justify-content: center; align-items: baseline; gap: .75rem; }
@@ -146,7 +155,7 @@
   /* Display settings */
   .display {
     --sel: var(--accent);
-    position: fixed; inset: calc(var(--bar) + .4rem) .5rem auto auto; margin: 0; width: 17rem; padding: 1rem;
+    position: fixed; inset: calc(var(--bar) + var(--inset-top) + .4rem) calc(.5rem + var(--inset-right)) auto auto; margin: 0; width: 17rem; padding: 1rem;
     border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink);
     box-shadow: 0 1.25rem 2.5rem -1.25rem var(--shadow);
   }
@@ -195,8 +204,8 @@
   .recent h2 { margin: 0 0 .5rem; text-align: center; font: 500 .75rem var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .recent .shelf { padding: .35rem; border-radius: 10px; background: var(--paper); box-shadow: 0 1rem 2rem -1.5rem var(--shadow); }
   .library {
-    position: fixed; inset: calc(var(--bar) + .4rem) .5rem auto auto; margin: 0; width: min(21rem, calc(100vw - 1rem));
-    max-height: calc(100vh - var(--bar) - 1.5rem); overflow-y: auto; padding: .85rem .5rem;
+    position: fixed; inset: calc(var(--bar) + var(--inset-top) + .4rem) calc(.5rem + var(--inset-right)) auto auto; margin: 0;
+    width: min(21rem, calc(100vw - 1rem)); max-height: calc(100vh - var(--bar) - var(--inset-top) - var(--inset-bottom) - 1.5rem); overflow-y: auto; padding: .85rem .5rem;
     border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink);
     box-shadow: 0 1.25rem 2.5rem -1.25rem var(--shadow);
   }
@@ -207,7 +216,7 @@
 
   /* Messages and drag-and-drop */
   .toast {
-    position: fixed; left: 50%; bottom: calc(var(--bar) + 1rem); z-index: 20; max-width: min(32rem, 90vw);
+    position: fixed; left: 50%; bottom: calc(var(--bar) + var(--inset-bottom) + 1rem); z-index: 20; max-width: min(32rem, 90vw);
     padding: .6rem 1rem; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: .9rem;
     opacity: 0; pointer-events: none; transform: translate(-50%, .5rem); transition: opacity .2s, transform .2s;
   }
@@ -856,6 +865,8 @@ function applySettings() {
     input.checked = input.value === settings[input.name];
   }
   relayout(true);
+  // In the phone apps, the clock and battery icons above the page suit its colour.
+  window.Capacitor?.nativePromise?.('SystemBars', 'setStyle', { style: settings.theme === 'night' ? 'DARK' : 'LIGHT' })?.catch(() => {});
   try { localStorage.setItem('reader:settings', JSON.stringify(settings)); } catch {}
 }
 
@@ -1540,7 +1551,16 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) saveP
 new ResizeObserver(() => relayout()).observe(frame);
 
 applySettings();
-reopenLastBook();
+
+// In the desktop app, books opened from the system (double-clicked, "Open with", File > Open)
+// come in from the app. When one is on its way, it opens instead of the last book you read.
+async function openFromApp({ name, data }) {
+  while (busy) await new Promise(resolve => setTimeout(resolve, 100));
+  openFile(new File([data], name, { type: 'application/epub+zip' }));
+}
+Promise.resolve(window.readerHost?.onOpenBook(openFromApp))
+  .catch(err => console.warn('Could not reach the app', err))
+  .then(waiting => { if (!waiting) reopenLastBook(); });
 </script>
 </body>
 </html>
