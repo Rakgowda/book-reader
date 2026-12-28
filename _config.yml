@@ -1,0 +1,17 @@
+# GitHub Pages publishes the reader page (index.html). The app projects aren't part of the site,
+# and the iOS project holds a link into node_modules that Jekyll can't follow.
+exclude:
+  - android
+  - ios
+  - electron
+  - assets
+  - scripts
+  - node_modules
+  - www
+  - dist
+  - package.json
+  - package-lock.json
+  - capacitor.config.json
+  - Gemfile
+  - Gemfile.lock
+  - vendor
