@@ -19,3 +19,4 @@ exclude:
 # Jekyll leaves out files starting with "_"; this one holds the words that start with a digit.
 include:
   - dictionary/_.json
+  - _.json
