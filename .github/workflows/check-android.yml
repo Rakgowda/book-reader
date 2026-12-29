@@ -36,14 +36,24 @@ jobs:
       - run: ./gradlew assembleDebug
         working-directory: android
       - name: Start an emulator
+        env:
+          # avdmanager and the emulator otherwise look for it in different folders
+          ANDROID_AVD_HOME: /home/runner/.android/avd
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"
+          mkdir -p "$ANDROID_AVD_HOME"
           yes | "$TOOLS/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
           echo no | "$TOOLS/avdmanager" create avd -n check -k "$IMAGE" -d pixel_7
           nohup "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -cores 4 -gpu swiftshader_indirect > emulator.log 2>&1 &
-          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          EMULATOR=$!
+          for i in $(seq 100); do
+            if ! kill -0 $EMULATOR 2> /dev/null; then echo "The emulator stopped"; cat emulator.log; exit 1; fi
+            if [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2> /dev/null | tr -d '\r')" = 1 ]; then echo "Started after $((i * 3)) s"; break; fi
+            if [ "$i" = 100 ]; then echo "The emulator never started"; cat emulator.log; exit 1; fi
+            sleep 3
+          done
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - run: node scripts/check-android.mjs android/app/build/outputs/apk/debug/app-debug.apk android-check
       - uses: actions/upload-artifact@v5

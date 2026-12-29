@@ -107,6 +107,9 @@ try {
   const service = shell(`dumpsys activity services ${APP}`);
   check('the service is in the foreground', /isForeground=true/.test(service), service.match(/isForeground=.*/)?.[0]);
 
+  const notice = shell('dumpsys notification --noredact').split('NotificationRecord(').find(part => part.includes(APP)) || '';
+  check('the notification has its buttons', /MediaStyle/.test(notice) && /actions=\{?/.test(notice), notice.match(/^.*(android\.title=|android\.text=|^\s*\[\d\] ").*$/gm)?.map(line => line.trim()).slice(0, 8));
+
   const place = () => run('return [currentIndex, ...say.unit.key.split("/").slice(1).map(Number)]');
   const later = (a, b) => b.findIndex((n, i) => n !== a[i]) >= 0 && b[b.findIndex((n, i) => n !== a[i])] > a[b.findIndex((n, i) => n !== a[i])];
   let before = await place();
