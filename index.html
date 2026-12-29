@@ -2896,7 +2896,7 @@ function toggleBookmark() {
     let start = part.start; // the page may start inside a word
     while (root && start > 0 && /\S/.test(textIn(root).text[start - 1])) start--;
     const quote = root ? passage(root, { start, end: start + 160 })
-      : part.n ? textOf(Object.assign(document.createElement('div'), { innerHTML: (book.texts.get(part.n) || '').replace(/<br>/g, ' ') })).slice(0, 160) : '';
+      : part.n ? textOf(new DOMParser().parseFromString((book.texts.get(part.n) || '').replace(/<br>/g, ' '), 'text/html').body).slice(0, 160) : '';
     marks.list.push({
       id: newId(), type: 'bookmark', path: currentPath, parts: [part], fraction: pageFraction(), quote,
       note: '', chapter: (chapterOfText(part.text ? rangeOf(main.doc, part) : null) || chapterAt(currentIndex, currentPage))?.label || '', created: Date.now(),
