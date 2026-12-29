@@ -84,7 +84,7 @@ await part('Free books, from Project Gutenberg', async () => {
   await run('free.topic = ""; free.query = "alice wonderland carroll"; findFree()');
   check('searching', await until('free.state === "ready" && free.books[0]?.id === 11', 20), await run('return free.books.slice(0, 4).map(b => [b.id, b.title, b.authors])'));
   await run('[...document.querySelectorAll("#free-list .pill")][0].click()');
-  check('a free book downloads', await until('[...freeHere.values()].length', 90), await run('return [[...freeDownloads.values()], (await library.list()).map(b => [b.title, b.free])]'));
+  check('a free book downloads', await until('[...document.querySelectorAll("#free-list .pill")].some(b => b.textContent === "Read")', 90), await run('return [[...freeDownloads.values()], (await library.list()).map(b => [b.title, b.free])]'));
   await run('[...document.querySelectorAll("#free-list .pill")].find(b => b.textContent === "Read").click()');
   check('and opens', await until(OPEN, 60), await run('return [book?.title, book?.chapters.length, els.pageNo.textContent]'));
 });
