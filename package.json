@@ -24,7 +24,8 @@
     "@capacitor/core": "^9.2.1",
     "@capacitor/ios": "^9.2.1",
     "electron": "^45.8.2",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "pdfjs-dist": "6.5.438"
   },
   "build": {
     "appId": "io.github.rakgowda.bookreader",
@@ -36,6 +37,7 @@
     "files": [
       "index.html",
       "dictionary/**",
+      "pdfjs/**",
       "electron/**",
       "package.json"
     ],
@@ -46,6 +48,14 @@
         "description": "EPUB book",
         "mimeType": "application/epub+zip",
         "role": "Viewer"
+      },
+      {
+        "ext": "pdf",
+        "name": "PDF document",
+        "description": "PDF document",
+        "mimeType": "application/pdf",
+        "role": "Viewer",
+        "rank": "Alternate"
       }
     ],
     "mac": {

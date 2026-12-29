@@ -1,4 +1,5 @@
-# GitHub Pages publishes the reader page (index.html). The app projects aren't part of the site,
+# GitHub Pages publishes the reader page (index.html), its dictionary/ and the PDF reader in
+# pdfjs/. The app projects aren't part of the site,
 # and the iOS project holds a link into node_modules that Jekyll can't follow.
 exclude:
   - android

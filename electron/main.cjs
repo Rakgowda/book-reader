@@ -1,6 +1,7 @@
 // The desktop app: the same reader page as the website, in its own window.
 // Books opened from the system (double-clicked, "Open with", dropped on the app icon)
-// or from File > Open are read here and handed to the page.
+// or from File > Open are read here and handed to the page, and the library's scan looks
+// through your home folder for books.
 const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, protocol, shell } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
@@ -9,6 +10,8 @@ const { pathToFileURL } = require('node:url');
 const ROOT = path.join(__dirname, '..');
 const PAGE = 'app://reader/index.html';
 const SITE = 'https://rakgowda.github.io/book-reader/';
+const SERVED = /^\/(index\.html|dictionary\/[a-z_]\.json|pdfjs\/[\w.-]+(\/[\w.-]+)?)$/;
+const TYPES = { '.html': 'text/html', '.json': 'application/json', '.js': 'text/javascript', '.wasm': 'application/wasm', '.ttf': 'font/ttf' };
 
 // The page is served from its own origin, so its library and settings are kept between runs.
 protocol.registerSchemesAsPrivileged([
@@ -19,13 +22,13 @@ let win = null;
 let pageReady = false;
 const pending = []; // paths of books to open once the page is ready
 
-const isBook = file => /\.epub$/i.test(file || '');
+const isBook = file => /\.(epub|pdf)$/i.test(file || '');
 
 async function sendBook(file) {
   if (!win || !pageReady) { pending.push(file); return; }
   try {
     const data = await fs.readFile(file);
-    win.webContents.send('open-book', { name: path.basename(file), data });
+    win.webContents.send('open-book', { name: path.basename(file), data, path: file });
   } catch (err) {
     dialog.showErrorBox('Couldn’t open the book', `${path.basename(file)} couldn’t be read.\n\n${err.message}`);
   }
@@ -37,9 +40,38 @@ async function chooseBook() {
   const { canceled, filePaths } = await dialog.showOpenDialog(win, {
     title: 'Open a book',
     properties: ['openFile'],
-    filters: [{ name: 'EPUB books', extensions: ['epub'] }],
+    filters: [{ name: 'Books', extensions: ['epub', 'pdf'] }],
   });
   if (!canceled && filePaths[0]) sendBook(filePaths[0]);
+}
+
+// The books in your home folder and the folders in it, skipping hidden folders and apps' own.
+const SKIP = new Set(['node_modules', 'Library', 'AppData', 'Applications', 'snap', '$RECYCLE.BIN', 'System Volume Information']);
+const MAX_FILES = 5000, MAX_FOLDERS = 40000, MAX_DEPTH = 10;
+
+async function scanBooks() {
+  const home = app.getPath('home');
+  const files = [];
+  let folders = 0;
+  async function walk(dir, depth) {
+    if (depth > MAX_DEPTH || files.length >= MAX_FILES || ++folders > MAX_FOLDERS) return;
+    let entries;
+    try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      if (entry.name.startsWith('.') || files.length >= MAX_FILES) continue;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!SKIP.has(entry.name) && !/\.(app|photoslibrary|musiclibrary|bundle|framework)$/i.test(entry.name)) await walk(full, depth + 1);
+      } else if (entry.isFile() && isBook(entry.name)) {
+        try {
+          const stat = await fs.stat(full);
+          if (stat.size > 0) files.push({ path: full, name: entry.name, size: stat.size, modified: stat.mtimeMs });
+        } catch {}
+      }
+    }
+  }
+  await walk(home, 0);
+  return { files, roots: [{ path: home, label: 'Home' }] };
 }
 
 function createWindow() {
@@ -122,6 +154,15 @@ if (!app.requestSingleInstanceLock()) {
 
   // The page asks for books once it can open them; it's told how many are on the way, so it
   // only reopens the last book you read when there are none.
+  // The library: scanning for books, and reading one it found (only books, by their names).
+  ipcMain.handle('scan-books', event => (event.sender === win?.webContents ? scanBooks() : null));
+  ipcMain.handle('read-book', async (event, file) => {
+    if (event.sender !== win?.webContents || typeof file !== 'string' || !path.isAbsolute(file) || !isBook(file)) {
+      throw new Error('Only books can be read.');
+    }
+    return { name: path.basename(file), data: await fs.readFile(file) };
+  });
+
   ipcMain.handle('page-ready', event => {
     if (event.sender !== win?.webContents) return 0;
     pageReady = true;
@@ -131,14 +172,14 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    // The page, and the dictionary's files; nothing else of the app is served.
-    protocol.handle('app', request => {
+    // The page, the dictionary's files and the PDF reader's; nothing else of the app is served.
+    protocol.handle('app', async request => {
       const { host, pathname } = new URL(request.url);
       const file = pathname === '/' ? '/index.html' : pathname;
-      if (host !== 'reader' || !/^\/(index\.html|dictionary\/[a-z_]\.json)$/.test(file)) {
-        return new Response('Not found', { status: 404 });
-      }
-      return net.fetch(pathToFileURL(path.join(ROOT, file)).toString());
+      if (host !== 'reader' || !SERVED.test(file)) return new Response('Not found', { status: 404 });
+      const response = await net.fetch(pathToFileURL(path.join(ROOT, file)).toString()).catch(() => null);
+      if (!response?.ok) return new Response('Not found', { status: 404 });
+      return new Response(response.body, { headers: { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' } });
     });
     buildMenu();
     createWindow();

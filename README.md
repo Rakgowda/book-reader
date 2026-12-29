@@ -1,26 +1,30 @@
 # Book reader
 
-A simple web page for reading EPUB books: https://rakgowda.github.io/book-reader/
+A simple web page for reading EPUB books and PDFs: https://rakgowda.github.io/book-reader/
 
-Open the page, then drop an `.epub` file onto it or click **Choose a file**. The book is read entirely in your browser; nothing is uploaded.
+Open the page, then drop an `.epub` or `.pdf` file onto it or click **Choose a file**. The book is read entirely in your browser; nothing is uploaded.
 
 - Book-like pages: one page, or two side by side when the window is wide enough (choose under **Aa**)
 - Pages flip over like a book's when you turn them or change chapter (no animation if your system is set to reduce motion)
 - Page numbers through the whole book (worked out in the background, for the current page and text size), a contents drawer, previous/next chapter by the book's contents, and a progress bar
 - Each chapter starts on a new page, even in books converted without their page breaks
 - Text size, page colour (light, sepia, night) and font settings
-- Remembers the books you've opened and your page in each: the book you were reading opens again when you come back, and **Open book** lists the others. Books are kept in this browser only (the last 20)
+- A library, with your books on shelves: **Reading now** (the books you've opened, with how far you've read), then a shelf for each folder a scan found books in. Covers are taken from the books (a PDF's first page); a book without one gets a cover drawn from its title. Show only EPUBs or PDFs, or search by title or author. **Library** in the reader takes you there, and **Back to the book** returns you to your page
+- **Scan for books**: the apps look through the device for every EPUB and PDF (see [Apps](#apps)); on the web, **Scan a folder** looks through a folder you choose (Chrome and Edge remember it; other desktop browsers until the page is closed)
+- Remembers your page in each book: the book you were reading opens again when you come back. A book found by a scan is read from where it is; one you open with **Open a file** is kept in this browser (the last 20)
+- PDFs read like the books: page by page, two side by side on a wide screen, with the same page flip, page numbers, the PDF's bookmarks as contents, its text selectable for the dictionary, and its pages shown light on dark at night
 - A dictionary: select a word (double-click, or press and hold on a touch screen) and its meaning shows on a card, with an example. It finds the word from other forms too ("went", "running", "mice", "gave up"), and links to Wiktionary for more
 - Turn pages with **←** / **→** (or **↑** / **↓**, **Page Up** / **Page Down**, **Space**), the mouse wheel or trackpad, a click in the page margin, or a swipe or tap on the page edge on a touch screen
 
-The page is a single `index.html` with no dependencies, plus the dictionary's files in `dictionary/`. You can also open it straight from disk, but then the dictionary doesn't work (browsers don't let a page read files next to it). It needs a recent browser (Chrome/Edge 103+, Firefox 113+, Safari 16.4+). DRM-protected books can't be opened.
+The page is a single `index.html`, plus the dictionary's files in `dictionary/` and the PDF reader, [pdf.js](https://mozilla.github.io/pdf.js/), in `pdfjs/`. You can also open it straight from disk, but then the dictionary and PDFs don't work (browsers don't let a page read files next to it). It needs a recent browser (Chrome/Edge 103+, Firefox 113+, Safari 16.4+). DRM-protected books can't be opened.
 
 ## Apps
 
 The same reader also comes as an app, built from this `index.html`:
 
-- **Desktop** (Windows, macOS, Linux), with [Electron](https://www.electronjs.org/). Open `.epub` files by double-clicking them or with **Open with**, or with **File › Open Book…** (Ctrl+O / ⌘O). Your books and places are kept by the app.
-- **iPhone, iPad and Android**, with [Capacitor](https://capacitorjs.com/).
+- **Desktop** (Windows, macOS, Linux), with [Electron](https://www.electronjs.org/). Open `.epub` and `.pdf` files by double-clicking them or with **Open with**, or with **File › Open Book…** (Ctrl+O / ⌘O). **Scan for books** looks through your home folder and the folders in it (not hidden folders, or apps' own). Your books and places are kept by the app.
+- **Android**, with [Capacitor](https://capacitorjs.com/). **Scan for books** looks through the phone's storage and SD card, including Downloads and WhatsApp's documents. The first time, Android asks you to turn on **Allow access to manage all files** for the app (on Android 10 and earlier, to allow access to files). After that, the app looks for new books each time it starts.
+- **iPhone and iPad**, with Capacitor. An iPhone app can only see its own folder, so **Find books** shows the books you put in it: in the Files app, under **On My iPhone › Book Reader** (or in Finder, with the phone connected to a Mac).
 
 ### Getting the apps
 
@@ -42,7 +46,9 @@ You need [Node.js](https://nodejs.org/) 24 or later. Run `npm install` once, the
 | `npm run dist` | make the desktop installer for this computer, in `dist/` |
 | `npm run android` | open the Android app in Android Studio, to run or build it |
 | `npm run ios` | open the iOS app in Xcode (on a Mac), to run or build it |
-| `npm run sync` | copy a changed `index.html` and dictionary into the iOS and Android apps |
+| `npm run sync` | copy a changed `index.html`, dictionary and PDF reader into the iOS and Android apps |
+
+The app projects add a small plugin each that lists the books on the device: `android/app/src/main/java/io/github/rakgowda/bookreader/BookFilesPlugin.java` and `ios/App/App/BookFilesPlugin.swift`.
 
 The app icon and launch screens are drawn in `assets/` (and `electron/icon.png` for desktop). After changing them, run `npx @capacitor/assets generate --iconBackgroundColor '#2b4c7e' --iconBackgroundColorDark '#2b4c7e' --splashBackgroundColor '#fcfcfa' --splashBackgroundColorDark '#17191d'`.
 
@@ -51,3 +57,7 @@ The app icon and launch screens are drawn in `assets/` (and `electron/icon.png` 
 The definitions come from [WordNet](https://wordnet.princeton.edu/) 3.1, © Princeton University (license in `dictionary/LICENSE`). The commonest meanings of about 89,000 words and phrases are kept, split into one file per first letter (10 MB in all, 3 MB when the web server compresses them). A file is fetched the first time a word starting with that letter is looked up, so the dictionary costs nothing until you use it, and the apps have it all with them, offline.
 
 To build it again, download NLTK's [`wordnet31`](https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet31.zip) corpus, unzip it, and run `node scripts/build-dictionary.mjs path/to/wordnet31`.
+
+## PDF reader
+
+PDFs are drawn by [pdf.js](https://mozilla.github.io/pdf.js/) (Apache License 2.0, in `pdfjs/LICENSE`), its legacy build so it works in older phones' browsers too. It's loaded the first time a PDF is opened. To update it, change the `pdfjs-dist` version in `package.json`, run `npm install`, then `node scripts/copy-pdfjs.mjs`.

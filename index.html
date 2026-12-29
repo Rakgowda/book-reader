@@ -139,6 +139,7 @@
   .toc.open { transform: none; visibility: visible; transition: transform .25s cubic-bezier(.2, .7, .3, 1); }
   .toc h2 { margin: 0 1.5rem .75rem; font: 400 1.35rem var(--serif); }
   .toc ol { list-style: none; margin: 0; padding: 0; }
+  .toc-none { margin: 0 1.5rem; color: var(--muted); }
   .toc button {
     display: block; width: 100%; padding: .45rem 1.5rem; text-align: left;
     border: 0; border-left: 2px solid transparent; background: none;
@@ -186,33 +187,100 @@
   .segmented.pair { grid-template-columns: repeat(2, 1fr); }
   .setting-note { margin: .45rem 0 0; font-size: .78rem; color: var(--muted); }
 
-  /* Books kept in this browser: on the welcome page, and behind "Open book" */
-  .shelf { list-style: none; margin: 0; padding: 0; }
-  .shelf li { display: flex; align-items: center; }
-  .shelf-book {
-    flex: 1; min-width: 0; display: grid; gap: .1rem; padding: .5rem .7rem;
-    border: 0; border-radius: 7px; background: none; text-align: left;
+  /* ---------- Library: the books you've opened and the books found on this device, on shelves ---------- */
+  .welcome.has-books { place-items: start center; }
+  .welcome.has-books .welcome-inner { width: min(72rem, 100%); justify-items: stretch; gap: 1.1rem; }
+  .welcome:not(.has-books) :is(.home-head, .home-tools, .shelves) { display: none; }
+  .welcome.has-books :is(.title-page, .scan-first) { display: none; }
+  .home-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
+  .home-head h1 { margin: 0; font: 400 2.1rem/1.1 var(--serif); letter-spacing: -.01em; }
+  .home-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .pill {
+    border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); border-radius: 999px; padding: .5rem 1.05rem;
+    background: var(--paper); font: 500 .88rem var(--sans); white-space: nowrap;
   }
-  .shelf-book:hover, .shelf-remove:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
-  .shelf-title, .shelf-meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .shelf-title { font: 1rem/1.3 var(--serif); }
-  .shelf-meta { font-size: .8rem; color: var(--muted); }
-  .shelf-book[aria-current] .shelf-title { color: var(--accent); }
-  .shelf-remove { border: 0; background: none; padding: .45rem .65rem; border-radius: 7px; color: var(--muted); font-size: 1.15rem; line-height: 1; }
-  .shelf-remove:hover { color: var(--danger); }
-  .recent { width: min(22rem, 88vw); }
-  .recent h2 { margin: 0 0 .5rem; text-align: center; font: 500 .75rem var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  .recent .shelf { padding: .35rem; border-radius: 10px; background: var(--paper); box-shadow: 0 1rem 2rem -1.5rem var(--shadow); }
-  .library {
-    position: fixed; inset: calc(var(--bar) + var(--inset-top) + .4rem) calc(.5rem + var(--inset-right)) auto auto; margin: 0;
-    width: min(21rem, calc(100vw - 1rem)); max-height: calc(100vh - var(--bar) - var(--inset-top) - var(--inset-bottom) - 1.5rem); overflow-y: auto; padding: .85rem .5rem;
-    border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink);
-    box-shadow: 0 1.25rem 2.5rem -1.25rem var(--shadow);
+  .pill:hover:not(:disabled) { border-color: color-mix(in srgb, var(--ink) 40%, transparent); }
+  .pill.solid { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .pill:disabled { opacity: .6; cursor: progress; }
+  .scan-status { margin: 0; max-width: 40rem; text-align: center; color: var(--muted); font-size: .88rem; }
+  .welcome.has-books .scan-status { text-align: left; margin-top: -.4rem; }
+  .scan-status:empty { display: none; }
+  .scan-ask {
+    max-width: 34rem; padding: 1rem 1.25rem; border-radius: 12px; background: var(--paper);
+    box-shadow: 0 1rem 2rem -1.5rem var(--shadow); font: 1rem/1.5 var(--serif);
   }
-  .library h2 { margin: .1rem .7rem .5rem; font: 400 1.25rem var(--serif); }
-  .library .choose { display: block; margin: .75rem .7rem .6rem; }
-  .library-empty, .library-note { margin: .25rem .7rem; font-size: .85rem; color: var(--muted); }
-  .library-note { font-size: .78rem; }
+  .scan-ask h2 { margin: 0 0 .35rem; font: 600 1.05rem var(--serif); }
+  .scan-ask p { margin: 0 0 .75rem; }
+  .scan-ask p:last-child { margin: 0; display: flex; gap: .5rem; }
+  .home-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+  .chips { display: flex; gap: .25rem; }
+  .chips input { position: absolute; opacity: 0; pointer-events: none; }
+  .chips span { display: block; padding: .32rem .85rem; border-radius: 999px; font-size: .85rem; color: var(--muted); cursor: pointer; }
+  .chips input:checked + span { background: var(--ink); color: var(--paper); }
+  .chips input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .search {
+    flex: 0 1 17rem; min-width: 9rem; padding: .45rem .95rem; border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+    border-radius: 999px; background: var(--paper);
+  }
+  .welcome.has-books .error { max-width: none; text-align: left; }
+  .shelves { display: grid; gap: 1.6rem; padding-bottom: 1rem; }
+  .shelf-head { display: flex; align-items: baseline; gap: .55rem; margin: 0 0 .7rem; }
+  .shelf-head h2 { min-width: 0; margin: 0; font: 400 1.2rem/1.25 var(--serif); overflow-wrap: anywhere; }
+  .shelf-head small { color: var(--muted); font-size: .8rem; }
+  .shelf-head button { margin-left: auto; border: 0; background: none; padding: .2rem .4rem; color: var(--accent); font-size: .85rem; white-space: nowrap; }
+  .shelves-none { margin: 0; color: var(--muted); }
+  /* Covers stand on a plank; titles go underneath. Each book carries its piece of the plank, so a
+     shelf shown in full, over several rows, has a plank under each row. */
+  .books {
+    --cover-w: 6.4rem; --cover-h: calc(var(--cover-w) * 1.5);
+    --plank: color-mix(in srgb, var(--desk), var(--ink) 13%); --plank-edge: color-mix(in srgb, var(--desk), var(--ink) 24%);
+    list-style: none; margin: 0 calc(-1 * var(--inset-left, 0px)) 0 0; padding: 0 0 .4rem; display: flex;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin;
+  }
+  @media (min-width: 720px) { .books { --cover-w: 7.4rem; } }
+  .books.all { flex-wrap: wrap; overflow: visible; row-gap: 1.3rem; }
+  .books li {
+    position: relative; flex: none; width: calc(var(--cover-w) + 1.6rem); padding: .35rem .8rem 0; scroll-snap-align: start;
+    background: linear-gradient(to bottom, transparent calc(var(--cover-h) + .35rem), var(--plank) 0, var(--plank) calc(var(--cover-h) + .85rem),
+                var(--plank-edge) 0, var(--plank-edge) calc(var(--cover-h) + 1.05rem), transparent 0) no-repeat;
+  }
+  .book-card { display: block; width: var(--cover-w); padding: 0; border: 0; background: none; text-align: left; }
+  .cover {
+    position: relative; display: block; width: var(--cover-w); height: var(--cover-h); overflow: hidden;
+    border-radius: 2px 4px 4px 2px; background: var(--paper); transform-origin: 50% 100%; transition: transform .2s;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / .07), .15rem -.1rem .6rem -.2rem var(--shadow);
+  }
+  .book-card:hover .cover, .book-card:focus-visible .cover { transform: translateY(-.25rem) rotate(-1deg); }
+  .cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .cover::after { /* the crease along the spine */
+    content: ""; position: absolute; inset: 0 auto 0 0; width: 7%;
+    background: linear-gradient(to right, rgb(0 0 0 / .18), rgb(255 255 255 / .1) 55%, transparent);
+  }
+  .cover-art {
+    position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; gap: .4rem;
+    padding: 16% 10% 12% 15%; overflow: hidden; overflow-wrap: anywhere;
+    background: linear-gradient(160deg, hsl(var(--hue) 34% 42%), hsl(var(--hue) 38% 30%)); color: hsl(var(--hue) 45% 95%);
+    font: 600 .8rem/1.2 var(--serif);
+  }
+  .cover-art small { font: italic 400 .68rem/1.25 var(--serif); opacity: .85; }
+  .cover.doc .cover-art { background: hsl(var(--hue) 14% 95%); color: hsl(var(--hue) 25% 20%); border-top: .45rem solid hsl(var(--hue) 40% 45%); }
+  .cover.doc::after { display: none; }
+  .badge {
+    position: absolute; right: .3rem; bottom: .35rem; padding: .05rem .32rem; border-radius: 3px;
+    background: rgb(20 22 26 / .62); color: #fff; font: 600 .58rem/1.4 var(--sans); letter-spacing: .06em;
+  }
+  .read { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); }
+  .book-name { display: -webkit-box; margin-top: 1.25rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font: .86rem/1.3 var(--serif); overflow-wrap: anywhere; }
+  .book-meta { display: block; margin-top: .1rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .72rem; color: var(--muted); }
+  .book-card[aria-current] .book-name { color: var(--accent); }
+  .remove-book {
+    position: absolute; top: 0; right: .25rem; width: 1.6rem; height: 1.6rem; padding: 0; border: 0; border-radius: 50%;
+    background: var(--paper); color: var(--muted); box-shadow: 0 .2rem .5rem -.1rem var(--shadow); font-size: 1rem; line-height: 1;
+    opacity: 0; transition: opacity .15s;
+  }
+  .books li:hover .remove-book, .remove-book:focus-visible { opacity: 1; }
+  .remove-book:hover { color: var(--danger); }
+  @media (hover: none) { .remove-book { opacity: .9; } }
 
   /* Messages and drag-and-drop */
   .toast {
@@ -254,19 +322,39 @@
 
 <section class="welcome" id="welcome">
   <div class="welcome-inner">
+    <header class="home-head">
+      <h1>Library</h1>
+      <div class="home-actions">
+        <button class="pill" id="back-btn" type="button" hidden>Back to the book</button>
+        <button class="pill scan-btn" id="scan-btn" type="button" hidden>Scan for books</button>
+        <button class="pill solid" id="open-file" type="button">Open a file</button>
+      </div>
+    </header>
     <div class="title-page" id="title-page">
       <div>
         <h1 id="welcome-title">Open a book</h1>
-        <p class="lede" id="welcome-text">Drop an EPUB file onto this page</p>
+        <p class="lede" id="welcome-text">Drop an EPUB or PDF file onto this page</p>
         <button class="choose" id="choose" type="button">Choose a file</button>
       </div>
       <p class="imprint">It opens right here in your browser.<br>Nothing is uploaded.</p>
     </div>
-    <p class="error" id="welcome-error" role="alert"></p>
-    <section class="recent" id="recent" aria-labelledby="recent-heading" hidden>
-      <h2 id="recent-heading">Recently opened</h2>
-      <ul class="shelf" id="recent-list"></ul>
+    <button class="pill scan-btn scan-first" id="scan-first" type="button" hidden>Scan for books</button>
+    <p class="scan-status" id="scan-status" role="status"></p>
+    <section class="scan-ask" id="scan-ask" aria-labelledby="scan-ask-title" hidden>
+      <h2 id="scan-ask-title">Find the books on this device</h2>
+      <p>To look for books, Book Reader needs to see the files on this device. On the next screen, turn on <b>Allow access to manage all files</b>, then come back.</p>
+      <p><button class="pill solid" id="scan-allow" type="button">Continue</button><button class="pill" id="scan-cancel" type="button">Not now</button></p>
     </section>
+    <p class="error" id="welcome-error" role="alert"></p>
+    <div class="home-tools" id="home-tools" hidden>
+      <div class="chips" role="radiogroup" aria-label="Show">
+        <label><input type="radio" name="kind" value="all" checked><span>All</span></label>
+        <label><input type="radio" name="kind" value="epub"><span>EPUB</span></label>
+        <label><input type="radio" name="kind" value="pdf"><span>PDF</span></label>
+      </div>
+      <input class="search" type="search" id="search" placeholder="Search your books" aria-label="Search your books">
+    </div>
+    <div class="shelves" id="shelves"></div>
   </div>
 </section>
 
@@ -278,7 +366,7 @@
     <div class="running-head"><span class="book-title" id="book-title"></span><span class="book-author" id="book-author"></span></div>
     <div class="side end">
       <button class="tool" type="button" popovertarget="display" aria-label="Display settings"><span class="aa-icon" aria-hidden="true">Aa</span></button>
-      <button class="tool" id="open-btn" type="button" popovertarget="library">Open book</button>
+      <button class="tool" id="library-btn" type="button">Library</button>
     </div>
   </header>
 
@@ -351,17 +439,9 @@
   </fieldset>
 </div>
 
-<div class="library" id="library" popover>
-  <h2>Your books</h2>
-  <ul class="shelf" id="library-list"></ul>
-  <p class="library-empty" id="library-empty">Books you open will be listed here.</p>
-  <button class="choose" id="library-choose" type="button">Choose a file…</button>
-  <p class="library-note">Books stay in this browser so you can come back to them. Nothing is uploaded.</p>
-</div>
-
 <div class="drop-overlay" id="drop-overlay" hidden><span>Drop to open this book</span></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<input type="file" id="file-input" accept=".epub,application/epub+zip" hidden>
+<input type="file" id="file-input" accept=".epub,application/epub+zip,.pdf,application/pdf" hidden>
 
 <script>
 'use strict';
@@ -563,6 +643,12 @@ class Book {
       this.byPath.set(path, item);
     }
 
+    // The cover picture: marked as such (EPUB 3), named in the metadata (EPUB 2), or called "cover".
+    const coverId = metadata ? [...metadata.getElementsByTagNameNS('*', 'meta')].find(m => m.getAttribute('name') === 'cover')?.getAttribute('content') : null;
+    const images = [...this.byId].filter(([, item]) => item.type.startsWith('image/') && item.type !== 'image/svg+xml');
+    this.coverPath = (images.find(([, item]) => item.props.includes('cover-image')) || images.find(([id]) => id === coverId)
+      || images.find(([id, item]) => /cover/i.test(id + ' ' + item.path)))?.[1].path || null;
+
     this.spine = [...spine.getElementsByTagNameNS('*', 'itemref')]
       .map(ref => this.byId.get(ref.getAttribute('idref'))?.path)
       .filter(path => zip.has(path));
@@ -762,10 +848,324 @@ class Book {
     }
   }
 
+  async thumbnail() {
+    if (!this.coverPath || !this.zip.has(this.coverPath)) return null;
+    return thumbnail(new Blob([await this.zip.bytes(this.coverPath)], { type: this.mediaType(this.coverPath) }));
+  }
+
   destroy() {
     for (const url of this.urls.values()) url.then(u => u && URL.revokeObjectURL(u));
     this.urls.clear();
   }
+}
+
+/* =====================================================================
+   PDF books, read with pdf.js (in pdfjs/, loaded the first time a PDF is opened)
+   ===================================================================== */
+
+// A PDF gets the same pages, page turns and contents as an EPUB: its pages are laid out one to a
+// column of the book page, in files of up to 200 pages. Each page is drawn as a picture when it
+// comes near the screen, with its text laid invisibly over it, to select (and look up).
+const PDF_PAGES_PER_FILE = 200;
+const PDF_KEEP_DRAWN = 10; // pages kept drawn; the others are drawn again when you come back
+const PDFJS = new URL('pdfjs/', location.href);
+let pdfjsLoading = null;
+
+function loadPdfJs() {
+  if (!pdfjsLoading) {
+    pdfjsLoading = import(new URL('pdf.min.js', PDFJS).href).then(lib => {
+      lib.GlobalWorkerOptions.workerSrc = new URL('pdf.worker.min.js', PDFJS).href;
+      return lib;
+    });
+    pdfjsLoading.catch(() => { pdfjsLoading = null; }); // try again next time
+  }
+  return pdfjsLoading;
+}
+
+const escapeHtml = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+// Pages fill their column. The padding at the sides is half the gap between columns, so the
+// pages stay a screen width apart, as the page turns expect.
+const PDF_CSS = `
+  body { padding: 12px 10px !important; column-gap: 20px !important; }
+  .reader-pdf-page { height: calc(100vh - 25px); display: flex; align-items: center; justify-content: center; break-before: column; }
+  .reader-pdf-page:first-child { break-before: auto; }
+  .reader-pdf-sheet {
+    position: relative; flex: none; overflow: hidden; container-type: size;
+    width: min(100%, calc((100vh - 25px) * var(--ratio))); aspect-ratio: var(--ratio);
+    box-shadow: 0 1px 4px rgb(0 0 0 / .18);
+  }
+  .reader-pdf-sheet img {
+    position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important;
+  }
+  .reader-pdf-text { position: absolute; inset: 0; line-height: 1; }
+  .reader-pdf-text span { position: absolute; white-space: pre; color: transparent !important; transform-origin: 0 0; cursor: text; }
+`;
+
+class PdfBook {
+  static async open(file) {
+    let lib;
+    try {
+      lib = await loadPdfJs();
+    } catch (err) {
+      console.error(err);
+      throw new ReaderError(location.protocol === 'file:'
+        ? 'PDFs open only when the reader is opened from its web address, or in the app.'
+        : 'the PDF reader couldn’t be loaded. Check your connection and try again.');
+    }
+    let task, pdf;
+    try {
+      task = lib.getDocument({
+        data: new Uint8Array(await file.arrayBuffer()),
+        cMapUrl: new URL('cmaps/', PDFJS).href, cMapPacked: true,
+        standardFontDataUrl: new URL('standard_fonts/', PDFJS).href,
+        wasmUrl: new URL('wasm/', PDFJS).href, iccUrl: new URL('iccs/', PDFJS).href,
+        isEvalSupported: false, enableXfa: false,
+      });
+      pdf = await task.promise;
+    } catch (err) {
+      task?.destroy();
+      if (err?.name === 'PasswordException') throw new ReaderError('it’s protected with a password.');
+      if (err?.name === 'InvalidPDFException') throw new ReaderError('it isn’t a PDF this reader can read.');
+      throw err;
+    }
+    const book = new PdfBook(lib, task, pdf, file.name);
+    try {
+      await book.load();
+    } catch (err) {
+      book.destroy();
+      throw err;
+    }
+    return book;
+  }
+
+  constructor(lib, task, pdf, fileName) {
+    this.lib = lib;
+    this.task = task; // destroying it frees the PDF and its worker
+    this.pdf = pdf;
+    this.fileName = fileName;
+    this.count = pdf.numPages;
+    this.ratios = new Map(); // page -> width / height, once the page has been drawn
+    this.images = new Map(); // page -> { url, width }: the pages drawn
+    this.texts = new Map(); // page -> its text, as HTML
+    this.failed = new Set();
+    this.near = []; // the pages to have drawn, the most wanted first
+    this.drawing = false;
+    this.breaks = new Map();
+  }
+
+  async load() {
+    const { pdf } = this;
+    const info = (await pdf.getMetadata().catch(() => null))?.info || {};
+    const title = String(info.Title || '').trim(), author = String(info.Author || '').trim();
+    // A title left behind by the program that made the file is no use.
+    this.title = title && !/^(untitled|microsoft (word|powerpoint)\b|.*\.(docx?|pptx?|pdf|indd|tex|dvi|qxd)$)/i.test(title)
+      ? title : this.fileName.replace(/\.pdf$/i, '').replace(/_/g, ' ');
+    this.authors = author ? [author] : [];
+    this.key = 'pdf:' + (pdf.fingerprints?.find(Boolean) || this.fileName);
+    this.storageKey = 'reader:position:' + this.key;
+
+    const first = (await pdf.getPage(1)).getViewport({ scale: 1 });
+    this.ratio = first.width / first.height; // until a page is drawn, it's taken to be the shape of the first
+
+    this.spine = [];
+    this.sizes = [];
+    for (let n = 1; n <= this.count; n += PDF_PAGES_PER_FILE) {
+      this.spine.push(`pages-${n}`);
+      this.sizes.push(Math.min(PDF_PAGES_PER_FILE, this.count - n + 1));
+    }
+    this.spineIndex = new Map(this.spine.map((path, i) => [path, i]));
+    this.zip = { has: path => this.spineIndex.has(path) };
+    this.starts = [];
+    let total = 0;
+    for (const size of this.sizes) { this.starts.push(total); total += size; }
+    this.total = total;
+
+    this.toc = await this.readToc();
+    const flat = [];
+    const walk = (list, depth) => list.forEach(entry => { entry.depth = depth; flat.push(entry); walk(entry.children, depth + 1); });
+    walk(this.toc, 0);
+    this.flatToc = flat;
+    this.chapters = flat.filter(entry => entry.page).sort((a, b) => a.page - b.page);
+  }
+
+  // The PDF's bookmarks, if it has any, as the contents.
+  async readToc() {
+    let outline = null;
+    try { outline = await this.pdf.getOutline(); } catch (err) { console.warn('Could not read the PDF’s bookmarks', err); }
+    const convert = async items => {
+      const entries = [];
+      for (const item of items || []) {
+        let page = null;
+        try {
+          const dest = typeof item.dest === 'string' ? await this.pdf.getDestination(item.dest) : item.dest;
+          if (Array.isArray(dest)) page = typeof dest[0] === 'number' ? dest[0] + 1 : await this.pdf.getPageIndex(dest[0]) + 1;
+        } catch {}
+        const where = page ? { path: this.spine[Math.floor((page - 1) / PDF_PAGES_PER_FILE)], hash: `page-${page}`, page } : { path: null, hash: '' };
+        entries.push({ label: String(item.title || '').trim(), ...where, children: await convert(item.items) });
+      }
+      return entries;
+    };
+    return convert(outline);
+  }
+
+  async page(path) {
+    const first = Number(path.slice(6)), last = Math.min(this.count, first + PDF_PAGES_PER_FILE - 1);
+    let pages = '';
+    for (let n = first; n <= last; n++) {
+      pages += `<div class="reader-pdf-page" id="page-${n}"><div class="reader-pdf-sheet" style="--ratio: ${this.ratios.get(n) || this.ratio}"></div></div>`;
+    }
+    return `<!DOCTYPE html>\n<html><head><style id="reader-style">${readerCss()}</style><style>${PDF_CSS}</style></head>`
+      + `<body>${pages}<div id="reader-end"></div><div id="reader-pad"></div></body></html>`;
+  }
+
+  // Put the drawn pages into a frame showing part of this book: all of them, or page `only`.
+  decorate(view, only = null) {
+    const doc = view.doc;
+    if (!doc) return;
+    for (const n of only ? [only] : this.images.keys()) {
+      const sheet = doc.getElementById(`page-${n}`)?.firstElementChild;
+      if (!sheet) continue;
+      const image = this.images.get(n);
+      if (!image) { sheet.replaceChildren(); delete sheet.dataset.url; continue; }
+      if (sheet.dataset.url === image.url) continue;
+      sheet.dataset.url = image.url;
+      sheet.style.setProperty('--ratio', this.ratios.get(n));
+      sheet.innerHTML = `<img src="${image.url}" alt=""><div class="reader-pdf-text">${this.texts.get(n) || ''}</div>`;
+    }
+  }
+
+  // Called whenever the pages on screen change: those are drawn first, then the next two screens,
+  // then the one before.
+  visible(index, page) {
+    const first = index * PDF_PAGES_PER_FILE + page + 1, cols = layout.columns;
+    const near = [];
+    for (let n = first; n < first + 3 * cols; n++) near.push(n);
+    for (let n = first - cols; n < first; n++) near.push(n);
+    this.near = near.filter(n => n >= 1 && n <= this.count);
+    this.draw();
+  }
+
+  // How wide to draw a page, in pixels: as wide as it shows on screen, at up to twice the
+  // screen's resolution, and no more than 4 million pixels in all.
+  pixelWidth(n) {
+    const ratio = this.ratios.get(n) || this.ratio;
+    const width = Math.min(layout.width / layout.columns - 20, (layout.height - 25) * ratio);
+    return Math.round(Math.min(width * Math.min(window.devicePixelRatio || 1, 2), Math.sqrt(4e6 * ratio)));
+  }
+
+  async draw() {
+    if (this.drawing) return;
+    this.drawing = true;
+    try {
+      for (;;) {
+        // A page not drawn yet, or drawn too small for the screen now.
+        const n = this.near.find(n => !this.failed.has(n) && !(this.images.get(n)?.width >= this.pixelWidth(n) / 1.25));
+        if (n == null || this.destroyed) break;
+        await this.drawPage(n);
+      }
+    } finally {
+      this.drawing = false;
+    }
+    this.forget();
+  }
+
+  async drawPage(n) {
+    try {
+      const page = await this.pdf.getPage(n);
+      const base = page.getViewport({ scale: 1 });
+      this.ratios.set(n, base.width / base.height);
+      const width = this.pixelWidth(n);
+      const viewport = page.getViewport({ scale: width / base.width });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      if (!this.texts.has(n)) this.texts.set(n, await this.textLayer(page, base));
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+      canvas.width = canvas.height = 0;
+      page.cleanup();
+      if (this.destroyed || !blob) return;
+      const old = this.images.get(n);
+      this.images.set(n, { url: URL.createObjectURL(blob), width });
+      for (const view of views) this.decorate(view, n);
+      if (old) URL.revokeObjectURL(old.url);
+    } catch (err) {
+      if (this.destroyed) return;
+      console.warn('Could not draw page', n, err);
+      this.failed.add(n);
+    }
+  }
+
+  // The page's text, each run where it is on the page and as wide, to select over the picture.
+  async textLayer(page, viewport) {
+    const content = await page.getTextContent();
+    const { width: W, height: H } = viewport;
+    const measure = PdfBook.measuring ??= document.createElement('canvas').getContext('2d');
+    let html = '';
+    for (const item of content.items) {
+      if (item.str?.trim()) {
+        const tx = this.lib.Util.transform(viewport.transform, item.transform);
+        const size = Math.hypot(tx[2], tx[3]);
+        if (size > 0) {
+          const style = content.styles[item.fontName] || {};
+          const family = /^[\w\s,-]+$/.test(style.fontFamily || '') ? style.fontFamily : 'sans-serif';
+          const angle = Math.atan2(tx[1], tx[0]);
+          const ascent = (style.ascent || (style.descent ? 1 + style.descent : 0.8)) * size;
+          const left = tx[4] + ascent * Math.sin(angle), top = tx[5] - ascent * Math.cos(angle);
+          measure.font = `100px ${family}`;
+          const natural = measure.measureText(item.str).width / 100 * size;
+          const wanted = style.vertical ? item.height : item.width;
+          const stretch = natural > 0 && wanted > 0 ? wanted / natural : 1;
+          html += `<span style="left:${(left / W * 100).toFixed(3)}%;top:${(top / H * 100).toFixed(3)}%;`
+            + `font-size:${(size / H * 100).toFixed(3)}cqh;font-family:${family};`
+            + `transform:${angle ? `rotate(${angle.toFixed(4)}rad) ` : ''}scaleX(${stretch.toFixed(4)})">${escapeHtml(item.str)}</span>`;
+        }
+      }
+      if (item.hasEOL) html += '<br>';
+    }
+    return html;
+  }
+
+  // Keep only the pages drawn nearest to the ones on screen.
+  forget() {
+    if (this.images.size <= PDF_KEEP_DRAWN) return;
+    const here = this.near[0] || 1;
+    const far = [...this.images.keys()].filter(n => !this.near.includes(n))
+      .sort((a, b) => Math.abs(b - here) - Math.abs(a - here))
+      .slice(0, this.images.size - PDF_KEEP_DRAWN);
+    for (const n of far) {
+      const { url } = this.images.get(n);
+      this.images.delete(n);
+      for (const view of views) this.decorate(view, n);
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  // The first page, small, as the cover.
+  async thumbnail() {
+    const page = await this.pdf.getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: 300 / base.width });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+  }
+
+  destroy() {
+    this.destroyed = true;
+    for (const { url } of this.images.values()) URL.revokeObjectURL(url);
+    this.images.clear();
+    this.task.destroy().catch(() => {});
+  }
+}
+
+// An .epub is a zip file, which starts "PK"; a PDF has "%PDF-" in its first kilobyte.
+async function openBook(file) {
+  const head = new TextDecoder('latin1').decode(await file.slice(0, 1024).arrayBuffer());
+  return !head.startsWith('PK') && head.includes('%PDF-') ? PdfBook.open(file) : Book.open(file);
 }
 
 /* =====================================================================
@@ -834,6 +1234,9 @@ function readerCss() {
       ? `body :not(a, a *) { color: inherit !important; background-color: transparent !important; border-color: ${v('--rule')} !important; }`
       : ''}
     ::selection { background: color-mix(in srgb, ${v('--accent')} 30%, transparent); }
+    /* PDF pages take the page colour; at night they're shown light on dark. */
+    .reader-pdf-sheet { background-color: ${v('--paper')} !important; }
+    .reader-pdf-sheet img { ${settings.theme === 'night' ? 'filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen;' : 'mix-blend-mode: multiply;'} }
   `;
 }
 
@@ -856,6 +1259,7 @@ class View {
     await this.doc.fonts?.ready; // where the pages break depends on the fonts
     this.html = html;
     this.restyle();
+    if (this.frame.id !== 'measure-page') book?.decorate?.(this); // a PDF's pages drawn so far
   }
 
   // Apply the reader's styles, count the pages and make room to scroll to the last of them.
@@ -927,10 +1331,11 @@ const $ = id => document.getElementById(id);
 const els = {
   welcome: $('welcome'), titlePage: $('title-page'), welcomeTitle: $('welcome-title'), welcomeText: $('welcome-text'),
   welcomeError: $('welcome-error'), choose: $('choose'), fileInput: $('file-input'),
-  recent: $('recent'), recentList: $('recent-list'),
+  openFile: $('open-file'), backBtn: $('back-btn'), scanStatus: $('scan-status'), scanAsk: $('scan-ask'),
+  scanAllow: $('scan-allow'), scanCancel: $('scan-cancel'), homeTools: $('home-tools'), search: $('search'), shelves: $('shelves'),
   reader: $('reader'), bookTitle: $('book-title'), bookAuthor: $('book-author'),
   tocBtn: $('toc-btn'), toc: $('toc'), tocList: $('toc-list'), scrim: $('scrim'),
-  library: $('library'), libraryList: $('library-list'), libraryEmpty: $('library-empty'), libraryChoose: $('library-choose'),
+  libraryBtn: $('library-btn'),
   prev: $('prev'), next: $('next'), chapterName: $('chapter-name'), pageNo: $('page-no'), percent: $('percent'),
   progressFill: $('progress-fill'),
   smaller: $('smaller'), larger: $('larger'), sizeValue: $('size-value'), pagesNote: $('pages-note'),
@@ -965,31 +1370,35 @@ function toast(message) {
 function setWelcome(state, name) {
   els.welcome.classList.toggle('busy', state === 'busy');
   els.welcomeTitle.textContent = state === 'busy' ? 'Opening…' : state === 'drag' ? 'Let go to open' : 'Open a book';
-  els.welcomeText.textContent = state === 'busy' ? name : 'Drop an EPUB file onto this page';
+  els.welcomeText.textContent = state === 'busy' ? name : 'Drop an EPUB or PDF file onto this page';
 }
 
-// `kept` is the entry for the book in this browser's library, when it is opened from there.
-async function openFile(file, kept = null) {
-  if (!file || busy) return;
+// `kept` is the book's entry in the library, when it's opened from there; `source` says where its
+// file can be read again (see readSource). Resolves to the book, once it's open.
+async function openFile(file, kept = null, source = null) {
+  if (!file || busy) return null;
   busy = true;
   const name = kept?.title || file.name;
-  const reading = !!book;
-  if (reading) toast(`Opening “${name}”…`);
-  else { els.welcomeError.textContent = ''; setWelcome('busy', name); }
+  const quiet = !!book || els.welcome.classList.contains('has-books'); // the title page isn't showing
+  els.welcomeError.textContent = '';
+  if (quiet) toast(`Opening “${name}”…`);
+  else setWelcome('busy', name);
   try {
-    const next = await Book.open(file);
+    const next = await openBook(file);
     if (book) book.destroy();
     book = next;
     await startReading();
-    if (reading) els.toast.classList.remove('show');
-    keepBook(book, file, kept);
+    if (quiet) els.toast.classList.remove('show');
+    keepBook(book, file, kept, source);
+    return book;
   } catch (err) {
     console.error(err);
     const message = err instanceof ReaderError
       ? `Couldn’t open “${name}”: ${err.message}`
       : `Couldn’t open “${name}”. The file may be damaged.`;
     if (book) toast(message);
-    else { showWelcome(); els.welcomeError.textContent = message; }
+    else { showWelcome(); els.toast.classList.remove('show'); els.welcomeError.textContent = message; }
+    return null;
   } finally {
     busy = false;
     if (!book) setWelcome('idle');
@@ -1000,6 +1409,7 @@ function showWelcome() {
   els.reader.hidden = true;
   els.welcome.hidden = false;
   setWelcome('idle');
+  renderLibrary();
 }
 
 async function startReading() {
@@ -1015,7 +1425,7 @@ async function startReading() {
   document.title = book.title;
   els.bookTitle.textContent = book.title;
   els.bookAuthor.textContent = book.authors.join(', ');
-  els.tocList.replaceChildren(renderToc(book.toc));
+  els.tocList.replaceChildren(book.toc.length ? renderToc(book.toc) : Object.assign(document.createElement('p'), { className: 'toc-none', textContent: 'This book has no contents.' }));
   setToc(false);
 
   let saved = null;
@@ -1278,6 +1688,7 @@ function updateChrome() {
   els.progressFill.style.transform = `scaleX(${overall})`;
   els.percent.textContent = Math.round(overall * 100) + '%';
   els.percent.title = `${Math.round(overall * 100)}% through the book`;
+  book.visible?.(currentIndex, currentPage); // a PDF draws the pages on screen
 }
 
 function savePosition() {
@@ -1317,6 +1728,7 @@ async function paginate() {
     if (run !== pagingRun) return;
     if (html) await measure.load(html);
     if (run !== pagingRun) return;
+    if (els.reader.hidden) { pagingKey = ''; return; } // measured again when the reader comes back
     result.pages.push(html ? measure.pages : 1);
     for (const entry of measuring.chapters) {
       if (entry.path === path) result.starts.set(entry, html && entry.hash ? measure.pageOf(entry.hash) ?? 0 : 0);
@@ -1414,6 +1826,7 @@ function wireFrame() {
 const TURN_KEYS = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 };
 
 function onKey(e) {
+  if (e.key === 'Escape' && book && els.reader.hidden && !e.target.closest?.('input')) { showReader(); return; }
   if (!book || els.reader.hidden || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.key === 'Escape' && tocOpen) { setToc(false); els.tocBtn.focus(); return; }
   if (e.key === 'Escape' && !els.define.hidden) { hideDefinition(true); return; }
@@ -1624,7 +2037,7 @@ let dragTimer = 0;
 const hasFiles = e => Array.from(e.dataTransfer?.types || []).includes('Files');
 
 function setDragging(on) {
-  if (book) els.dropOverlay.hidden = !on;
+  if (book || els.welcome.classList.contains('has-books')) els.dropOverlay.hidden = !on;
   else if (!busy) { els.welcome.classList.toggle('dragging', on); setWelcome(on ? 'drag' : 'idle'); }
 }
 
@@ -1645,118 +2058,573 @@ function onDrop(e) {
   openFile(e.dataTransfer.files[0]);
 }
 
-/* ---------- Books kept in this browser ---------- */
+/* ---------- Your library ---------- */
 
-// The books you open are kept in this browser (in IndexedDB), so the reader can take you back
-// to the one you were reading, and to the others you've opened.
+// The library has the books you've opened ("Reading now") and the books a scan found, on shelves
+// by folder. It's kept in this browser's IndexedDB:
+//   books   the books you've opened: title, authors, when, and where to read the file again
+//   files   the file itself, for a book you chose to open (the last 20)
+//   found   the books the last scan found
+//   covers  a small picture of each book's cover, with its title and authors
 const KEEP_BOOKS = 20;
+const KEEP_FILE_BYTES = 200 * 1024 * 1024; // bigger files you choose aren't kept: open them again
+const COVER_FILE_BYTES = 80 * 1024 * 1024; // bigger books get a drawn cover
 
-const library = (() => {
+const store = (() => {
   let opening = null;
-  const db = () => opening ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open('book-reader', 1);
+  const open = () => opening ??= new Promise((resolve, reject) => {
+    const req = indexedDB.open('book-reader', 2);
     req.onupgradeneeded = () => {
-      req.result.createObjectStore('books', { keyPath: 'key' }); // title, authors, when last opened
-      req.result.createObjectStore('files'); // the .epub files themselves
+      const db = req.result;
+      for (const [name, options] of [['books', { keyPath: 'key' }], ['files'], ['found', { keyPath: 'id' }], ['covers']]) {
+        if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, options);
+      }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => { req.result.onversionchange = () => req.result.close(); resolve(req.result); };
+    req.onerror = () => { opening = null; reject(req.error); };
   });
-  async function transact(mode, work) {
-    const tx = (await db()).transaction(['books', 'files'], mode);
-    const request = work(tx.objectStore('books'), tx.objectStore('files'));
+  return async (names, mode, work) => {
+    const tx = (await open()).transaction(names, mode);
+    const request = work(...names.map(name => tx.objectStore(name)));
     return new Promise((resolve, reject) => {
       tx.oncomplete = () => resolve(request?.result);
       tx.onerror = tx.onabort = () => reject(tx.error);
     });
-  }
-  return {
-    list: () => transact('readonly', books => books.getAll()).then(all => all.sort((a, b) => b.opened - a.opened)),
-    file: key => transact('readonly', (books, files) => files.get(key)),
-    touch: entry => transact('readwrite', books => { books.put({ ...entry, opened: Date.now() }); }),
-    remove: key => transact('readwrite', (books, files) => { books.delete(key); files.delete(key); }),
-    async add(opened, file) {
-      await transact('readwrite', (books, files) => {
-        books.put({ key: opened.key, title: opened.title, authors: opened.authors, opened: Date.now() });
-        files.put(file, opened.key);
-      });
-      for (const old of (await this.list()).slice(KEEP_BOOKS)) await this.remove(old.key);
-    },
   };
 })();
 
-async function keepBook(opened, file, kept) {
+const library = {
+  list: () => store(['books'], 'readonly', books => books.getAll()).then(all => all.sort((a, b) => b.opened - a.opened)),
+  file: key => store(['files'], 'readonly', files => files.get(key)),
+  touch: entry => store(['books'], 'readwrite', books => { books.put({ ...entry, opened: Date.now() }); }),
+  remove: key => store(['books', 'files'], 'readwrite', (books, files) => { books.delete(key); files.delete(key); }),
+  // `source` says where to read the file again; without one, the file itself is kept.
+  async add(opened, file, source) {
+    await store(['books', 'files'], 'readwrite', (books, files) => {
+      books.put({ key: opened.key, title: opened.title, authors: opened.authors, format: formatOf(opened), source, opened: Date.now() });
+      if (!source && file.size <= KEEP_FILE_BYTES) files.put(file, opened.key); else files.delete(opened.key);
+    });
+    for (const old of (await this.list()).slice(KEEP_BOOKS)) await this.remove(old.key);
+  },
+  found: () => store(['found'], 'readonly', found => found.getAll()),
+  setFound: items => store(['found'], 'readwrite', found => { found.clear(); items.forEach(item => found.put(item)); }),
+  cover: key => store(['covers'], 'readonly', covers => covers.get(key)),
+  setCover: (key, value) => store(['covers'], 'readwrite', covers => { covers.put(value, key); }),
+  covers: () => store(['covers'], 'readonly', covers => {
+    const keys = covers.getAllKeys(), values = covers.getAll();
+    return { get result() { return new Map(keys.result.map((key, i) => [key, values.result[i]])); } };
+  }),
+};
+
+const formatOf = opened => (opened instanceof PdfBook ? 'pdf' : 'epub');
+const typeOfName = name => (/\.pdf$/i.test(name) ? 'application/pdf' : 'application/epub+zip');
+const positionOf = key => { try { return JSON.parse(localStorage.getItem('reader:position:' + key)); } catch { return null; } };
+
+// A small picture of a cover, for the shelves.
+async function thumbnail(image, width = 300) {
+  const bitmap = await createImageBitmap(image);
+  const scale = Math.min(1, width / bitmap.width);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+}
+
+async function describe(opened) {
+  let cover = null;
+  try { cover = await opened.thumbnail(); } catch (err) { console.warn('Could not make a cover for', opened.title, err); }
+  return { title: opened.title, authors: opened.authors, key: opened.key, cover };
+}
+
+async function keepBook(opened, file, kept, source) {
   try {
     if (kept?.key === opened.key) await library.touch(kept);
-    else await library.add(opened, file);
+    else await library.add(opened, file, source);
+    const key = 'book:' + opened.key;
+    if (!(await library.cover(key))?.cover) await library.setCover(key, await describe(opened));
   } catch (err) {
-    console.warn('Could not keep this book in the browser', err);
+    console.warn('Could not keep this book in the library', err);
   }
-  renderShelves();
+  if (!els.welcome.hidden) renderLibrary();
 }
 
-async function renderShelves() {
-  let entries = [];
-  try { entries = await library.list(); } catch (err) { console.warn('The books kept in this browser are unavailable', err); }
-  els.recentList.replaceChildren(...entries.map(shelfItem));
-  els.libraryList.replaceChildren(...entries.map(shelfItem));
-  els.recent.hidden = !entries.length;
-  els.libraryEmpty.hidden = entries.length > 0;
-  return entries;
+/* ---------- Where books are, and reading them again ---------- */
+
+// The apps say where a book is by its path. On the web, a folder you chose gives file handles
+// (in Chrome and Edge), or just the files, for as long as the page is open.
+class NeedsPermission extends Error {}
+
+const deviceUrl = path => new URL('/_capacitor_file_' + path.split('/').map(encodeURIComponent).join('/'), location.origin).href;
+
+async function readSource(source, name, { ask = true } = {}) {
+  if (source.handle) {
+    let state = await source.handle.queryPermission?.({ mode: 'read' }) ?? 'granted';
+    if (state === 'prompt' && ask) state = await source.handle.requestPermission({ mode: 'read' });
+    if (state !== 'granted') throw new NeedsPermission();
+    return source.handle.getFile();
+  }
+  if (source.file) return source.file;
+  if (source.path && window.readerHost?.readBook) {
+    const read = await window.readerHost.readBook(source.path);
+    return new File([read.data], read.name, { type: typeOfName(read.name) });
+  }
+  if (source.path && window.Capacitor?.isNativePlatform?.()) {
+    const response = await fetch(deviceUrl(source.path));
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const fileName = name || source.path.split('/').pop();
+    return new File([await response.blob()], fileName, { type: typeOfName(fileName) });
+  }
+  throw new Error('This book’s file can’t be reached from here.');
 }
 
-function shelfItem(entry) {
-  const li = document.createElement('li');
-  const open = document.createElement('button');
-  open.type = 'button';
-  open.className = 'shelf-book';
-  const title = document.createElement('span');
-  title.className = 'shelf-title';
-  title.textContent = entry.title;
-  const about = document.createElement('span');
-  about.className = 'shelf-meta';
-  let progress = null;
-  try { progress = JSON.parse(localStorage.getItem('reader:position:' + entry.key))?.progress; } catch {}
-  about.textContent = [entry.authors?.join(', '), progress != null && `${Math.round(progress * 100)}%`].filter(Boolean).join(' · ');
-  open.append(title, about);
-  if (book?.key === entry.key) open.setAttribute('aria-current', 'true');
-  open.addEventListener('click', () => openKept(entry));
+// What can look for books here: the desktop app (your home folder), the phone apps (the device,
+// or on iPhone the app's own folder), or on the web a folder you choose.
+const scanner = (() => {
+  const cap = window.Capacitor;
+  if (window.readerHost?.scanBooks) return { kind: 'desktop', label: 'Scan for books', scan: () => window.readerHost.scanBooks() };
+  if (cap?.isNativePlatform?.() && cap.isPluginAvailable?.('BookFiles')) {
+    const call = (method) => cap.nativePromise('BookFiles', method, {});
+    const ios = cap.getPlatform() === 'ios';
+    return {
+      kind: ios ? 'ios' : 'android', label: ios ? 'Find books' : 'Scan for books',
+      access: () => call('access'), requestAccess: () => call('requestAccess'), scan: () => call('scan'),
+    };
+  }
+  if (window.showDirectoryPicker) return { kind: 'folder', label: 'Scan a folder', scan: scanFolder };
+  if ('webkitdirectory' in HTMLInputElement.prototype && matchMedia('(pointer: fine)').matches) {
+    return { kind: 'files', label: 'Scan a folder', scan: scanFolderFiles };
+  }
+  return null;
+})();
 
-  const remove = document.createElement('button');
-  remove.type = 'button';
-  remove.className = 'shelf-remove';
-  remove.textContent = '×';
-  remove.title = 'Remove from this browser';
-  remove.setAttribute('aria-label', `Remove “${entry.title}” from this browser`);
-  remove.addEventListener('click', async () => {
-    try { await library.remove(entry.key); } catch (err) { console.warn('Could not remove the book', err); }
-    renderShelves();
+async function scanFolder() {
+  let dir;
+  try {
+    dir = await window.showDirectoryPicker({ id: 'books', mode: 'read' });
+  } catch (err) {
+    if (err.name === 'AbortError') return null;
+    throw err;
+  }
+  const files = [];
+  const walk = async (handle, path, depth) => {
+    if (depth > 12 || files.length >= 5000) return;
+    for await (const entry of handle.values()) {
+      if (entry.name.startsWith('.')) continue;
+      if (entry.kind === 'directory') await walk(entry, `${path}/${entry.name}`, depth + 1);
+      else if (/\.(epub|pdf)$/i.test(entry.name)) {
+        const file = await entry.getFile().catch(() => null);
+        if (file?.size) files.push({ path: `${path}/${entry.name}`, name: entry.name, size: file.size, modified: file.lastModified, handle: entry });
+      }
+    }
+  };
+  await walk(dir, dir.name, 0);
+  return { files, roots: [{ path: dir.name, label: dir.name }] };
+}
+
+function scanFolderFiles() {
+  return new Promise(resolve => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.webkitdirectory = true;
+    input.addEventListener('change', () => {
+      const files = [...input.files].filter(f => /\.(epub|pdf)$/i.test(f.name) && f.size && !f.webkitRelativePath.split('/').some(part => part.startsWith('.')));
+      const root = (files[0]?.webkitRelativePath || input.files[0]?.webkitRelativePath || 'Folder').split('/')[0];
+      resolve({
+        files: files.map(f => ({ path: f.webkitRelativePath || f.name, name: f.name, size: f.size, modified: f.lastModified, file: f })),
+        roots: [{ path: root, label: root }], session: true,
+      });
+    });
+    input.addEventListener('cancel', () => resolve(null));
+    input.click();
   });
-  li.append(open, remove);
+}
+
+// A scan's files, each with its shelf: the folder it's in, from the top of where the scan looked.
+function shelveScan({ files, roots }) {
+  const within = (path, root) => path.startsWith(root) && /[\\/]/.test(path[root.length] || '');
+  return files.map(f => {
+    const index = roots.findIndex(root => within(f.path, root.path));
+    const root = roots[index];
+    const folders = (root ? f.path.slice(root.path.length + 1) : f.path).split(/[\\/]/).slice(0, -1);
+    const folder = !folders.length ? root?.label || 'Books' : (index > 0 ? [root.label, ...folders] : folders).join(' / ');
+    const source = f.handle ? { handle: f.handle } : f.file ? { file: f.file } : { path: f.path };
+    return { id: f.path, name: f.name, size: f.size, modified: Math.round(f.modified), format: /\.pdf$/i.test(f.name) ? 'pdf' : 'epub', folder, source };
+  });
+}
+
+const coverKeyOf = item => `found:${item.id}|${item.size}|${item.modified}`;
+
+/* ---------- Scanning ---------- */
+
+let scanning = false;
+let sessionFound = null; // what a scan found when its files can't be kept, as on the web without file handles
+
+async function startScan({ quiet = false } = {}) {
+  if (!scanner || scanning) return;
+  els.scanAsk.hidden = true;
+  if (scanner.access) {
+    const state = await scanner.access().catch(() => ({ granted: false }));
+    if (!state.granted) {
+      if (quiet) return;
+      if (state.settings) { els.scanAsk.hidden = false; return; } // Android 11 and later: explain the Settings screen first
+      if (!(await scanner.requestAccess().catch(() => ({})))?.granted) return scanRefused();
+    }
+  }
+  scanning = true;
+  setScanning(true);
+  try {
+    const result = await scanner.scan();
+    if (result) {
+      const items = shelveScan(result);
+      if (result.session) sessionFound = items;
+      else { sessionFound = null; await library.setFound(items); }
+      const scan = { when: Date.now(), count: items.length, folders: new Set(items.map(item => item.folder)).size, where: result.roots[0]?.label || '' };
+      try { localStorage.setItem('reader:scan', JSON.stringify(scan)); } catch {}
+    }
+  } catch (err) {
+    console.error(err);
+    if (!quiet) els.scanStatus.textContent = 'The scan didn’t finish. Try again.';
+    scanning = false;
+    setScanning(false, false);
+    return;
+  }
+  scanning = false;
+  setScanning(false);
+  renderLibrary();
+}
+
+async function allowScan() {
+  els.scanAsk.hidden = true;
+  const state = await scanner.requestAccess().catch(() => ({}));
+  if (state?.granted) startScan(); else scanRefused();
+}
+
+function scanRefused() {
+  els.scanStatus.textContent = 'Without access to its files, the books on this device can’t be found. You can still open a file.';
+}
+
+function setScanning(on, status = true) {
+  for (const button of document.querySelectorAll('.scan-btn')) {
+    button.disabled = on;
+    button.textContent = on ? 'Scanning…' : scanner.label;
+  }
+  if (status) updateScanStatus();
+}
+
+function updateScanStatus() {
+  if (!scanner) return;
+  if (scanning) { els.scanStatus.textContent = 'Looking for books…'; return; }
+  let scan = null;
+  try { scan = JSON.parse(localStorage.getItem('reader:scan')); } catch {}
+  const hint = scanner.kind === 'ios' ? 'Add books in the Files app, under On My iPhone › Book Reader.' : '';
+  if (!scan || (scanner.kind === 'files' && !sessionFound)) { // a folder's files aren't kept between visits
+    els.scanStatus.textContent = hint;
+    return;
+  }
+  const where = { desktop: ' in your home folder', android: ' on this device', ios: ' in the Book Reader folder' }[scanner.kind] ?? (scan.where ? ` in “${scan.where}”` : '');
+  const books = scan.count === 1 ? '1 book' : `${scan.count.toLocaleString()} books`;
+  const folders = scan.folders > 1 ? ` in ${scan.folders} folders` : '';
+  const when = new Date(scan.when).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  els.scanStatus.textContent = `Found ${books}${folders}${where} · scanned ${when}. ${hint}`.trim();
+}
+
+/* ---------- The shelves ---------- */
+
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const libraryFilter = { kind: 'all', query: '' };
+const openShelves = new Set(); // shelves shown in full
+let coverUrls = [];
+
+async function renderLibrary() {
+  let recent = [], found = [], covers = new Map();
+  try {
+    [recent, found, covers] = await Promise.all([library.list(), sessionFound ?? library.found(), library.covers()]);
+  } catch (err) {
+    console.warn('The library is unavailable', err);
+  }
+  coverUrls.forEach(url => URL.revokeObjectURL(url));
+  coverUrls = [];
+  coverQueue.length = 0;
+  coverObserver.disconnect();
+
+  els.welcome.classList.toggle('has-books', recent.length + found.length > 0);
+  els.homeTools.hidden = found.length === 0;
+  els.backBtn.hidden = !book;
+  if (book) els.backBtn.title = book.title;
+  for (const button of document.querySelectorAll('.scan-btn')) button.hidden = !scanner;
+  updateScanStatus();
+
+  const { kind, query } = libraryFilter;
+  const matches = (format, ...texts) => (kind === 'all' || format === kind)
+    && (!query || texts.some(text => text?.toLocaleLowerCase().includes(query)));
+  const shelves = [];
+
+  const reading = recent.filter(entry => matches(entry.format || 'epub', entry.title, entry.authors?.join(' ')));
+  if (reading.length) {
+    shelves.push(shelf('Reading now', reading.map(entry => {
+      const key = 'book:' + entry.key;
+      return bookCard({
+        title: entry.title, authors: entry.authors, format: entry.format || 'epub', record: covers.get(key),
+        progress: positionOf(entry.key)?.progress, current: book?.key === entry.key,
+        open: () => openKept(entry), remove: async () => {
+          try { await library.remove(entry.key); } catch (err) { console.warn('Could not remove the book', err); }
+          renderLibrary();
+        },
+        coverJob: { key, read: () => (entry.source ? readSource(entry.source, entry.title, { ask: false }) : library.file(entry.key)) },
+      });
+    })));
+  }
+
+  const folders = new Map();
+  for (const item of found) {
+    const record = covers.get(coverKeyOf(item));
+    if (!matches(item.format, record?.title, item.name, record?.authors?.join(' '))) continue;
+    const title = record?.title || item.name.replace(/\.(epub|pdf)$/i, '').replace(/_/g, ' ');
+    if (!folders.has(item.folder)) folders.set(item.folder, []);
+    folders.get(item.folder).push({ item, record, title });
+  }
+  for (const [folder, books] of [...folders].sort((a, b) => collator.compare(a[0], b[0]))) {
+    books.sort((a, b) => collator.compare(a.title, b.title));
+    shelves.push(shelf(folder, books.map(({ item, record, title }) => {
+      const size = item.size >= 1048576 ? `${(item.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(item.size / 1024))} KB`;
+      return bookCard({
+        title, authors: record?.authors, format: item.format, record,
+        meta: record?.authors?.length ? null : `${item.format.toUpperCase()} · ${size}`,
+        progress: record?.key ? positionOf(record.key)?.progress : null, current: !!book && record?.key === book.key,
+        open: () => openFound(item), coverJob: { key: coverKeyOf(item), read: () => readSource(item.source, item.name, { ask: false }) },
+      });
+    })));
+  }
+  if (!shelves.length && recent.length + found.length) {
+    shelves.push(Object.assign(document.createElement('p'), { className: 'shelves-none', textContent: 'No books match.' }));
+  }
+  els.shelves.replaceChildren(...shelves);
+}
+
+function shelf(name, cards) {
+  const section = document.createElement('section');
+  const head = document.createElement('div');
+  head.className = 'shelf-head';
+  const title = document.createElement('h2');
+  title.textContent = name;
+  const count = document.createElement('small');
+  count.textContent = cards.length;
+  head.append(title, count);
+  const list = document.createElement('ul');
+  list.className = 'books';
+  list.setAttribute('aria-label', name);
+  list.append(...cards);
+  if (cards.length > 6) {
+    const all = document.createElement('button');
+    all.type = 'button';
+    const update = () => {
+      const open = openShelves.has(name);
+      list.classList.toggle('all', open);
+      all.textContent = open ? 'Show less' : 'Show all';
+      all.setAttribute('aria-expanded', open);
+    };
+    all.addEventListener('click', () => { if (openShelves.has(name)) openShelves.delete(name); else openShelves.add(name); update(); });
+    update();
+    head.append(all);
+  }
+  section.append(head, list);
+  return section;
+}
+
+// A book on a shelf: its cover (or one drawn from its title), title and author or size.
+function bookCard({ title, authors, format, record, meta = null, progress, current, open, remove, coverJob }) {
+  const li = document.createElement('li');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'book-card';
+  if (current) button.setAttribute('aria-current', 'true');
+  const cover = document.createElement('span');
+  cover.className = 'cover' + (format === 'pdf' ? ' doc' : '');
+  const name = document.createElement('span');
+  name.className = 'book-name';
+  const about = document.createElement('span');
+  about.className = 'book-meta';
+  const paint = rec => {
+    const shownTitle = rec?.title || title, by = rec?.authors?.length ? rec.authors : authors;
+    cover.replaceChildren();
+    if (rec?.cover) {
+      const img = new Image();
+      img.alt = '';
+      img.src = URL.createObjectURL(rec.cover);
+      coverUrls.push(img.src);
+      cover.append(img);
+    } else {
+      const art = document.createElement('span');
+      art.className = 'cover-art';
+      let hue = 0;
+      for (const c of shownTitle) hue = (hue * 31 + c.charCodeAt(0)) % 360;
+      art.style.setProperty('--hue', hue);
+      const author = document.createElement('small');
+      author.textContent = by?.join(', ') || '';
+      art.append(shownTitle, author);
+      cover.append(art);
+    }
+    if (format === 'pdf') cover.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: 'PDF' }));
+    if (progress > 0) {
+      const read = document.createElement('span');
+      read.className = 'read';
+      read.style.width = Math.round(progress * 100) + '%';
+      cover.append(read);
+    }
+    name.textContent = shownTitle;
+    about.textContent = [meta && !rec?.authors?.length ? meta : by?.join(', '), progress > 0 && `${Math.round(progress * 100)}%`].filter(Boolean).join(' · ');
+    button.setAttribute('aria-label', [shownTitle, by?.join(', '), format === 'pdf' && 'PDF', progress > 0 && `${Math.round(progress * 100)}% read`].filter(Boolean).join(', '));
+  };
+  paint(record);
+  button.append(cover, name, about);
+  button.addEventListener('click', open);
+  li.append(button);
+  if (remove) {
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'remove-book';
+    x.textContent = '×';
+    x.title = 'Remove from Reading now';
+    x.setAttribute('aria-label', `Remove “${title}” from Reading now`);
+    x.addEventListener('click', remove);
+    li.append(x);
+  }
+  // Books without a cover yet get one when they come into view.
+  if (!record || (!record.cover && !record.failed && !record.key)) {
+    li.coverJob = { ...coverJob, paint };
+    coverObserver.observe(li);
+  }
   return li;
 }
 
-async function openKept(entry) {
-  if (els.library.matches(':popover-open')) els.library.hidePopover();
-  if (book?.key === entry.key) return;
+// Covers are made one at a time, for the books in view, while the library is open.
+const coverQueue = [];
+let makingCovers = false;
+const coverObserver = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    coverObserver.unobserve(entry.target);
+    coverQueue.push(entry.target.coverJob);
+  }
+  makeCovers();
+}, { rootMargin: '200px' });
+
+async function makeCovers() {
+  if (makingCovers) return;
+  makingCovers = true;
+  while (coverQueue.length && !els.welcome.hidden) {
+    const job = coverQueue.shift();
+    let record = { failed: true };
+    try {
+      const file = await job.read();
+      if (!file) continue;
+      if (file.size <= COVER_FILE_BYTES) {
+        const opened = await openBook(file);
+        try { record = await describe(opened); } finally { opened.destroy(); }
+      }
+    } catch (err) {
+      if (err instanceof NeedsPermission) continue; // asked for when the book is opened
+      console.warn('Could not make a cover', err);
+    }
+    await library.setCover(job.key, record).catch(() => {});
+    if (!record.failed && job.paint) job.paint(record);
+  }
+  makingCovers = false;
+}
+
+/* ---------- Opening books from the library ---------- */
+
+function libraryError(message) {
+  if (book && els.welcome.hidden) toast(message); else els.welcomeError.textContent = message;
+}
+
+async function openKept(entry, { ask = true } = {}) {
+  if (book?.key === entry.key) return showReader();
   let file = null;
-  try { file = await library.file(entry.key); } catch (err) { console.warn('Could not read the book', err); }
-  if (file) return openFile(file, entry);
-  const message = `“${entry.title}” couldn’t be read from this browser’s storage. Open the file again.`;
-  if (book) toast(message); else els.welcomeError.textContent = message;
+  try {
+    file = entry.source ? await readSource(entry.source, entry.title, { ask }) : await library.file(entry.key);
+  } catch (err) {
+    if (err instanceof NeedsPermission && !ask) return null;
+    console.warn('Could not read the book', err);
+  }
+  if (file) return openFile(file, entry, entry.source);
+  libraryError(entry.source
+    ? `“${entry.title}” couldn’t be read. It may have been moved or deleted.`
+    : `“${entry.title}” isn’t kept in this browser. Open the file again.`);
+  return null;
+}
+
+async function openFound(item) {
+  const record = await library.cover(coverKeyOf(item)).catch(() => null);
+  if (book && record?.key === book.key) return showReader();
+  let file;
+  try {
+    file = await readSource(item.source, item.name);
+  } catch (err) {
+    console.warn('Could not read the book', err);
+    libraryError(err instanceof NeedsPermission
+      ? `“${item.name}” couldn’t be opened without permission to read it.`
+      : `“${item.name}” couldn’t be read. It may have been moved or deleted; scan again to find it.`);
+    return;
+  }
+  // The file itself is kept for books found without a way to read them again.
+  const opened = await openFile(file, null, item.source.file ? null : item.source);
+  if (opened) library.setCover(coverKeyOf(item), { ...(record?.failed ? {} : record), key: opened.key }).catch(() => {});
+}
+
+// Back to the library from a book, and on to the book again.
+function showLibrary() {
+  savePosition();
+  hideDefinition(true);
+  setToc(false);
+  els.reader.hidden = true;
+  els.welcome.hidden = false;
+  els.welcomeError.textContent = '';
+  renderLibrary();
+  els.backBtn.focus({ preventScroll: true });
+}
+
+function showReader() {
+  if (!book) return;
+  els.welcome.hidden = true;
+  els.reader.hidden = false;
+  relayout();
+  repaginate(); // if it was measuring when the reader was put away
+  frame.contentWindow?.focus();
 }
 
 // Coming back: open the book you were reading, at your page.
 async function reopenLastBook() {
-  const [last] = await renderShelves();
-  if (last && !book && !busy) await openKept(last);
+  let last = null;
+  try { [last] = await library.list(); } catch {}
+  if (last && !book && !busy) await openKept(last, { ask: false });
+  if (!book) renderLibrary();
 }
 
 /* ---------- Wiring ---------- */
 
 els.titlePage.addEventListener('click', () => { if (!busy) els.fileInput.click(); });
-els.libraryChoose.addEventListener('click', () => { els.library.hidePopover(); els.fileInput.click(); });
-els.library.addEventListener('toggle', e => { if (e.newState === 'open') renderShelves(); });
+els.openFile.addEventListener('click', () => { if (!busy) els.fileInput.click(); });
+els.libraryBtn.addEventListener('click', showLibrary);
+els.backBtn.addEventListener('click', showReader);
+for (const button of document.querySelectorAll('.scan-btn')) {
+  button.hidden = !scanner;
+  button.textContent = scanner?.label || '';
+  button.addEventListener('click', () => startScan());
+}
+updateScanStatus();
+els.scanAllow.addEventListener('click', allowScan);
+els.scanCancel.addEventListener('click', () => { els.scanAsk.hidden = true; });
+for (const input of document.querySelectorAll('input[name="kind"]')) {
+  input.addEventListener('change', () => { libraryFilter.kind = input.value; renderLibrary(); });
+}
+let searchTimer = 0;
+els.search.addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { libraryFilter.query = els.search.value.trim().toLocaleLowerCase(); renderLibrary(); }, 150);
+});
 els.fileInput.addEventListener('change', () => {
   openFile(els.fileInput.files[0]);
   els.fileInput.value = '';
@@ -1783,13 +2651,18 @@ applySettings();
 
 // In the desktop app, books opened from the system (double-clicked, "Open with", File > Open)
 // come in from the app. When one is on its way, it opens instead of the last book you read.
-async function openFromApp({ name, data }) {
+async function openFromApp({ name, data, path }) {
   while (busy) await new Promise(resolve => setTimeout(resolve, 100));
-  openFile(new File([data], name, { type: 'application/epub+zip' }));
+  openFile(new File([data], name, { type: typeOfName(name) }), null, path ? { path } : null);
 }
 Promise.resolve(window.readerHost?.onOpenBook(openFromApp))
   .catch(err => console.warn('Could not reach the app', err))
-  .then(waiting => { if (!waiting) reopenLastBook(); });
+  .then(waiting => { if (!waiting) reopenLastBook(); else renderLibrary(); });
+
+// The apps look for new books each time they start, once you've scanned.
+if (scanner && ['desktop', 'android', 'ios'].includes(scanner.kind) && localStorage.getItem('reader:scan')) {
+  startScan({ quiet: true });
+}
 </script>
 </body>
 </html>
