@@ -33,16 +33,26 @@ async function connect() {
   }
   if (!page) throw new Error('The app’s page never appeared');
   socket = new WebSocket(page.webSocketDebuggerUrl);
-  calls = new Map();
+  const waiting = calls = new Map();
   await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  // The app closing, or being closed, fails whatever was asked of it rather than leaving it waiting.
+  socket.onclose = () => { for (const { reject } of waiting.values()) reject(new Error('The app went away')); waiting.clear(); };
   socket.onmessage = message => {
     const data = JSON.parse(message.data);
-    calls.get(data.id)?.(data);
+    waiting.get(data.id)?.resolve(data);
+    waiting.delete(data.id);
     if (data.method === 'Runtime.exceptionThrown') check('no errors in the page', false, data.params.exceptionDetails.exception?.description);
   };
   await send('Runtime.enable');
 }
-const send = (method, params = {}) => new Promise(resolve => { calls.set(++lastId, resolve); socket.send(JSON.stringify({ id: lastId, method, params })); });
+const send = (method, params = {}) => new Promise((resolve, reject) => {
+  if (socket.readyState !== WebSocket.OPEN) throw new Error('The app went away');
+  calls.set(++lastId, { resolve, reject });
+  socket.send(JSON.stringify({ id: lastId, method, params }));
+});
+// What Android says about the app being closed or crashing
+const endings = () => adb('logcat', '-d', '-b', 'main,system,crash').split('\n')
+  .filter(line => /Killing|has died|Force stopping|FATAL|Fatal signal|lowmemorykiller|AndroidRuntime: |crashed|deathRecipient/i.test(line) && (line.includes(APP) || /webview|chromium|sandboxed_process|AndroidRuntime/i.test(line)));
 async function run(code) {
   const { result } = await send('Runtime.evaluate', { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true, userGesture: true });
   if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
@@ -65,8 +75,14 @@ const OPEN = 'currentPath && pendingTurns === 0 && copiesReady() && paging';
 await part('The app', async () => {
   adb('install', '-r', apk);
   shell(`am start -W -n ${APP}/.MainActivity`);
-  await connect();
-  await until('document.readyState === "complete" && typeof openHomeTab === "function"');
+  const ready = async () => { await connect(); return until('document.readyState === "complete" && typeof openHomeTab === "function"'); };
+  try { await ready(); } catch (err) {
+    // Just after starting up, Android may still be updating things and close the app for it.
+    console.log('      closed while starting:', String(err), JSON.stringify(endings().slice(-12), null, 1));
+    await wait(15000);
+    shell(`am start -W -n ${APP}/.MainActivity`);
+    await ready();
+  }
   check('the app’s plugin is there', await run('return !!androidApp'), await run('return navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0]'));
 });
 
@@ -190,6 +206,7 @@ await part('Stats', async () => {
 
 const crashes = adb('logcat', '-d', '-b', 'crash').split('\n').filter(line => line.includes(APP) || /FATAL|Exception/.test(line));
 check('no crashes', !crashes.some(line => line.includes(APP)), crashes.slice(0, 12));
+console.log('      closed or crashed, in all:', JSON.stringify(endings().slice(-20), null, 1));
 writeFileSync(path.join(out, 'log.txt'), adb('logcat', '-d').split('\n').filter(line => /Capacitor|chromium|bookreader|ReadingService|ActivityManager.*FGS|AndroidRuntime/.test(line)).slice(-1500).join('\n'));
 console.log(failed ? `\n${failed} failed` : '\nAll good');
 process.exit(failed ? 1 : 0);
