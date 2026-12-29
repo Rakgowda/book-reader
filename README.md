@@ -14,10 +14,11 @@ Open the page, then drop an `.epub` or `.pdf` file onto it or click **Choose a f
 - Remembers your page in each book: the book you were reading opens again when you come back. A book found by a scan is read from where it is; one you open with **Open a file** is kept in this browser (the last 20)
 - PDFs read like the books: page by page, two side by side on a wide screen, with the same page flip, page numbers, the PDF's bookmarks as contents, its text selectable for the dictionary, and its pages shown light on dark at night
 - A dictionary: select a word (double-click, or press and hold on a touch screen) and its meaning shows on a card, with an example. It finds the word from other forms too ("went", "running", "mice", "gave up"), and links to Wiktionary for more
+- **Translate**: select a sentence or more, and its translation shows on a card; a word you select shows its translation under its meaning. Choose from more than 50 languages, among them Hindi, Kannada, Tamil, Telugu, Malayalam, Marathi, Bengali, Gujarati, Urdu, Arabic, Chinese, Japanese, Korean, Spanish, French and German. In the apps, translations are made on the device by Mozilla's open-source Firefox Translations: each language downloads once, then translates offline. See [Translation](#translation)
 - **Read aloud**: press the headphones in the top bar, and the book is read to you from the page you're on, with the sentence and the word being said highlighted. The pages turn as it reads, and it carries on into the next chapter. Pause, skip a sentence back or on, change the speed (0.75× to 2×), or turn the page to have it read from there. Choose from 14 open-source voices (American and British English, women's and men's, from [Piper](https://github.com/rhasspy/piper)), each downloaded once and then read offline, or from your device's own voices where it has them. See [Reading aloud](#reading-aloud)
 - Turn pages with **←** / **→** (or **↑** / **↓**, **Page Up** / **Page Down**, **Space**), the mouse wheel or trackpad, a click in the page margin, or a swipe or tap on the page edge on a touch screen
 
-The page is a single `index.html`, plus the dictionary's files in `dictionary/`, the PDF reader, [pdf.js](https://mozilla.github.io/pdf.js/), in `pdfjs/`, and the voice code for reading aloud in `speech/`. You can also open it straight from disk, but then the dictionary and PDFs don't work (browsers don't let a page read files next to it). It needs a recent browser (Chrome/Edge 103+, Firefox 113+, Safari 16.4+). DRM-protected books can't be opened.
+The page is a single `index.html`, plus the dictionary's files in `dictionary/`, the PDF reader, [pdf.js](https://mozilla.github.io/pdf.js/), in `pdfjs/`, the voice code for reading aloud in `speech/`, and the translation engine in `translate/`. You can also open it straight from disk, but then the dictionary and PDFs don't work (browsers don't let a page read files next to it). It needs a recent browser (Chrome/Edge 103+, Firefox 113+, Safari 16.4+). DRM-protected books can't be opened.
 
 ## Apps
 
@@ -82,3 +83,16 @@ Licences, in `speech/NOTICE`:
 - the eSpeak NG it contains: GNU GPL version 3 or later. Its source is at https://github.com/espeak-ng/espeak-ng
 
 To update them, change the `onnxruntime-web` or `phonemizer` version in `package.json`, run `npm install`, then `node scripts/copy-speech.mjs`.
+
+## Translation
+
+Select a word, and its translation shows under its meaning, once you've chosen a language (**Translate** at the foot of the card). Select more than three words, and the card shows the translation. In a book that isn't in English, any selection is translated. To change the language, press the language's name on the card.
+
+**In the apps (Android, iPhone and iPad, desktop):**
+- Translations are made on the device by [Bergamot](https://github.com/browsermt/bergamot-translator), the open-source engine Firefox translates with. It runs [Mozilla's language models](https://github.com/mozilla/translations).
+- The first time you choose a language, its model is downloaded from Mozilla's [model registry](https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/db/models.json): 15 to 40 MB. It's kept in the app and translates offline after that. Delete it with **×** in the language list.
+- Mozilla's models translate to and from English. For a book in another language, the translation goes through English, with one model from the book's language and one into yours.
+
+**On the web page:** Mozilla's server lets only Mozilla's own web pages download its models, so the page can't. Instead it uses the browser's own on-device translator where there is one (Chrome and Edge on computers). Otherwise the card links to Google Translate. The apps don't have this limit: the desktop app is allowed to download the models, and the phone apps download them through the app rather than the web view (Capacitor's `CapacitorHttp`).
+
+The engine, in `translate/`, is the [@anylang/bergamot-wasm](https://www.npmjs.com/package/@anylang/bergamot-wasm) build of Bergamot (Mozilla Public License 2.0, in `translate/LICENSE`). Mozilla's models are under the Mozilla Public License 2.0 as well. To update the engine, change the `@anylang/bergamot-wasm` version in `package.json`, run `npm install`, then `node scripts/copy-translate.mjs`.

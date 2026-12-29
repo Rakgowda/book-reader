@@ -179,6 +179,13 @@
   .voice-sample svg { width: .9rem; height: .9rem; fill: currentColor; }
   .voice-remove { font-size: 1.05rem; }
   .voices-none { margin: .2rem 1rem; font-size: .82rem; color: var(--muted); }
+  /* The languages to translate into: in the middle of the screen, with a search box. */
+  .voices.languages { inset: 0; margin: auto; transform: none; height: fit-content; max-height: min(36rem, calc(100vh - 3rem)); }
+  .languages-search {
+    display: block; width: calc(100% - 2rem); margin: .3rem 1rem .2rem; padding: .5rem .75rem; border: 1px solid var(--rule); border-radius: 8px;
+    background: var(--paper); color: var(--ink); font: inherit; font-size: .95rem;
+  }
+  .languages-search:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 0; border-color: transparent; }
 
   /* Contents drawer */
   .toc {
@@ -376,6 +383,31 @@
   .define-note { margin: .5rem 0 .2rem; color: var(--muted); font: .95rem/1.45 var(--serif); }
   .define-foot { display: flex; justify-content: space-between; gap: 1rem; margin-top: .6rem; padding-top: .45rem; border-top: 1px solid var(--rule); font-size: .75rem; color: var(--muted); }
   .define-foot a { color: var(--accent); }
+  .define-foot[hidden] { display: none; }
+  .define-foot button { border: 0; padding: 0; background: none; color: var(--accent); font: inherit; }
+  /* A sentence selected: the card shows it, then its translation. */
+  .define.text .define-word {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+    font: italic 400 .98rem/1.45 var(--serif); color: var(--muted);
+  }
+  .define-translation { margin-top: .7rem; padding-top: .55rem; border-top: 1px solid var(--rule); }
+  .define.text .define-translation { margin-top: .5rem; padding-top: 0; border-top: 0; }
+  .translation-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+  .translation-label { font: 600 .7rem var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--accent); }
+  .translation-lang {
+    max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; padding: .2rem .6rem; border-radius: 1rem;
+    background: color-mix(in srgb, var(--accent) 11%, transparent); color: var(--accent); font-size: .8rem;
+  }
+  .translation-lang::after { content: " ▾"; font-size: .75em; }
+  .translation-text { margin: .4rem 0 .1rem; font: 1.05rem/1.5 var(--serif); white-space: pre-line; overflow-wrap: anywhere; }
+  .translation-text.waiting, .translation-text.bad { font: .88rem/1.45 var(--sans); color: var(--muted); }
+  .translation-text.bad { color: var(--danger); }
+  .translation-text a { color: var(--accent); }
+  .translation-action {
+    display: inline-block; margin-top: .15rem; padding: .4rem .8rem; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+    border-radius: 1rem; background: none; color: var(--accent); font: .85rem/1.3 var(--sans); text-decoration: none; text-align: left;
+  }
+  .translation-action:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 
   .drop-overlay { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: color-mix(in srgb, var(--paper) 88%, transparent); font: 1.6rem var(--serif); }
   .drop-overlay span { padding: 1.5rem 2.25rem; border: 2px dashed var(--accent); border-radius: 12px; }
@@ -455,7 +487,11 @@
         <button class="define-close" id="define-close" type="button" aria-label="Close the dictionary">×</button>
       </div>
       <div id="define-body"></div>
-      <div class="define-foot"><span>WordNet 3.1</span><a id="define-more" target="_blank" rel="noopener noreferrer">More on Wiktionary</a></div>
+      <div class="define-translation" id="define-translation" hidden>
+        <div class="translation-head"><span class="translation-label">Translation</span><button class="translation-lang" id="translation-lang" type="button" aria-label="Language to translate into"></button></div>
+        <p class="translation-text" id="translation-text" dir="auto"></p>
+      </div>
+      <div class="define-foot" id="define-foot"><span id="define-source">WordNet 3.1</span><button id="translate-btn" type="button">Translate</button><a id="define-more" target="_blank" rel="noopener noreferrer">More on Wiktionary</a></div>
     </section>
     <div class="player" id="player" role="region" aria-label="Read aloud" hidden>
       <p class="player-status" id="say-status" role="status"></p>
@@ -517,6 +553,13 @@
     </div>
     <p class="setting-note" id="pages-note" hidden>Two pages need a wider window.</p>
   </fieldset>
+</div>
+
+<div class="voices languages" id="languages" popover aria-labelledby="languages-title">
+  <h2 id="languages-title">Translate into</h2>
+  <p class="voices-note" id="languages-note"></p>
+  <input class="languages-search" id="languages-search" type="search" placeholder="Search languages" aria-label="Search languages" autocomplete="off" spellcheck="false">
+  <div id="language-list"></div>
 </div>
 
 <div class="voices" id="voices" popover aria-labelledby="voices-title">
@@ -748,6 +791,16 @@ class Book {
     let total = 0;
     for (const size of this.sizes) { this.starts.push(total); total += size; }
     this.total = total;
+
+    // Books are often labelled with the wrong language. When this one isn't labelled English,
+    // keep some of its longest chapter's text, so reading aloud and translation can tell.
+    if (!/^en/i.test(this.language)) {
+      try {
+        const longest = this.spine[this.sizes.indexOf(Math.max(...this.sizes))];
+        const doc = parseMarkup(await zip.text(longest), this.mediaType(longest));
+        this.sample = (doc.body || doc.documentElement)?.textContent.slice(0, 40000) || '';
+      } catch { this.sample = ''; }
+    }
 
     this.toc = await this.readToc(spine);
     const flat = [];
@@ -1436,7 +1489,9 @@ const els = {
   smaller: $('smaller'), larger: $('larger'), sizeValue: $('size-value'), pagesNote: $('pages-note'),
   flip: $('flip'), rest: $('rest'), leaf: $('leaf'), frontShade: $('front-shade'), backShade: $('back-shade'),
   define: $('define'), defineWord: $('define-word'), defineBody: $('define-body'), defineMore: $('define-more'),
-  defineClose: $('define-close'),
+  defineClose: $('define-close'), defineFoot: $('define-foot'), defineSource: $('define-source'), translateBtn: $('translate-btn'),
+  translation: $('define-translation'), translationLang: $('translation-lang'), translationText: $('translation-text'),
+  languages: $('languages'), languagesNote: $('languages-note'), languagesSearch: $('languages-search'), languageList: $('language-list'),
   dropOverlay: $('drop-overlay'), toast: $('toast'),
 };
 const frame = $('page');
@@ -1925,6 +1980,8 @@ const TURN_KEYS = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1, ArrowLeft:
 function onKey(e) {
   if (e.key === 'Escape' && book && els.reader.hidden && !e.target.closest?.('input')) { showReader(); return; }
   if (!book || els.reader.hidden || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+  // Keys typed in a popover (a search box) are its own, and Escape closes an open one first.
+  if (e.target.closest?.('[popover]') || (e.key === 'Escape' && document.querySelector('[popover]:popover-open'))) return;
   if (e.key === 'Escape' && tocOpen) { setToc(false); els.tocBtn.focus(); return; }
   if (e.key === 'Escape' && !els.define.hidden) { hideDefinition(true); return; }
   if (tocOpen || e.target.closest?.('input, textarea, select, [popover], [contenteditable]')) return;
@@ -1941,9 +1998,10 @@ function onKey(e) {
 
 /* ---------- Dictionary ---------- */
 
-// Select a word, or a phrase of up to three words, and its meaning shows on a card. The
-// definitions are WordNet's, kept with the reader in dictionary/: one file for each first
-// letter, fetched the first time a word starting with it is looked up.
+// Select a word, or a phrase of up to three words, and its meaning shows on a card (and its
+// translation, once you've chosen a language: see Translation). Select more, and the card shows
+// the translation. The definitions are WordNet's, kept with the reader in dictionary/: one file
+// for each first letter, fetched the first time a word starting with it is looked up.
 const PARTS_OF_SPEECH = { n: 'noun', v: 'verb', a: 'adjective', r: 'adverb' };
 const dictionaryFiles = new Map();
 
@@ -2038,21 +2096,30 @@ function checkSelection() {
   clearTimeout(selectionTimer);
   if (selectingWithMouse) return;
   const selection = frame.contentWindow?.getSelection();
-  const text = selection && !selection.isCollapsed
-    ? selection.toString().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '') : '';
-  if (!text || text.length > 40 || text.split(/\s+/).length > 3 || !/\p{L}/u.test(text)) { hideDefinition(); return; }
-  if (text === definedText && !els.define.hidden) return;
-  showDefinition(text, selection.getRangeAt(0).getBoundingClientRect());
+  const raw = selection && !selection.isCollapsed ? selection.toString() : '';
+  const text = raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  if (!text || text.length > 3000 || !/\p{L}/u.test(text)) { hideDefinition(); return; }
+  // A word or short phrase in an English book is looked up; anything else is translated, with
+  // its punctuation, its lines joined and its paragraphs kept apart.
+  const word = text.length <= 40 && text.split(/\s+/).length <= 3 && bookFrom() === 'en';
+  const shown = word ? text : raw.trim().replace(/[ \t]*\n[ \t]*(\n\s*)+/g, '\n\n').replace(/(?<!\n)\n(?!\n)/g, ' ').replace(/[ \t]+/g, ' ');
+  if (shown === definedText && !els.define.hidden) return;
+  showDefinition(shown, selection.getRangeAt(0).getBoundingClientRect(), word ? 'word' : 'text');
 }
 
-async function showDefinition(text, rect) {
+async function showDefinition(text, rect, mode = 'word') {
   const seq = ++lookupSeq;
-  definedText = text;
-  els.defineWord.textContent = text;
-  els.defineMore.href = `https://en.wiktionary.org/wiki/${encodeURIComponent(text)}`;
-  els.defineBody.replaceChildren(note('Looking it up…'));
+  definedText = cardText = text;
+  cardMode = mode;
+  els.define.classList.toggle('text', mode === 'text');
+  els.define.setAttribute('aria-label', mode === 'text' ? 'Translation' : 'Dictionary');
+  els.defineWord.textContent = mode === 'text' ? `“${text}”` : text;
+  setCardFoot(mode, text);
+  if (mode === 'word') els.defineBody.replaceChildren(note('Looking it up…')); else els.defineBody.replaceChildren();
   els.define.hidden = false;
+  showTranslation(text);
   placeDefinition(rect);
+  if (mode !== 'word') return;
   let entries;
   try {
     entries = await lookUp(text);
@@ -2120,12 +2187,428 @@ function placeDefinition(rect) {
 // `deselect` also clears the selection, so turning the page or closing the card starts afresh.
 function hideDefinition(deselect = false) {
   lookupSeq++;
-  definedText = '';
+  translateSeq++;
+  definedText = cardText = '';
   els.define.hidden = true;
   if (deselect) {
     const selection = frame.contentWindow?.getSelection();
     if (selection && !selection.isCollapsed) selection.removeAllRanges();
   }
+}
+
+/* ---------- Translation ---------- */
+
+// The word or the sentences you select, translated into the language you choose, on the card
+// that shows a word's meaning.
+//  - In the apps, by Bergamot, the open-source engine Firefox translates with, running Mozilla's
+//    language models on the device (translate/bergamot.js). Each language downloads once from
+//    Mozilla's model registry (15–40 MB), then translates offline. Mozilla's server lets only
+//    Mozilla's own web pages download them, so web pages can't.
+//  - On the web page, by the browser's own on-device translator where it has one (Chrome and
+//    Edge on computers), or else with a link to Google Translate.
+const MOZILLA_REGISTRY = 'https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/db/models.json';
+const TRANSLATE_TO = 'af ar az be bg bn bs ca cs da de el en es et eu fa fi fr gl gu he hi hr hu id is it ja kn ko lt lv ml mr ms nb nl pl pt ro ru sk sl sq sr sv ta te th tl tr ug uk ur vi zh zh_hant'.split(' ');
+
+const translation = (() => {
+  const defaults = { to: null };
+  try { return { ...defaults, ...JSON.parse(localStorage.getItem('reader:translate')) }; } catch { return defaults; }
+})();
+const saveTranslation = () => { try { localStorage.setItem('reader:translate', JSON.stringify(translation)); } catch {} };
+
+const englishNames = (() => { try { return new Intl.DisplayNames(['en'], { type: 'language' }); } catch { return null; } })();
+const LANGUAGE_NAMES = { zh: 'Chinese (Simplified)', zh_hant: 'Chinese (Traditional)', nb: 'Norwegian', tl: 'Filipino', hbs: 'Serbo-Croatian' };
+const bcp47 = code => (code === 'zh_hant' ? 'zh-Hant' : code);
+const languageName = code => LANGUAGE_NAMES[code] || englishNames?.of(bcp47(code)) || code;
+function nativeName(code) {
+  try {
+    const name = new Intl.DisplayNames([bcp47(code)], { type: 'language' }).of(bcp47(code));
+    return name && name.toLowerCase() !== languageName(code).toLowerCase() ? name : '';
+  } catch { return ''; }
+}
+
+// Mozilla's code for a language, as a book gives it ("pt-BR" → "pt", "zh-TW" → "zh_hant").
+function modelLanguage(lang) {
+  const l = String(lang || 'en').toLowerCase().replace('_', '-');
+  if (/^zh-(tw|hk|mo|hant)/.test(l)) return 'zh_hant';
+  const base = l.split('-')[0];
+  return { iw: 'he', in: 'id', fil: 'tl', no: 'nb', nn: 'nb' }[base] || base;
+}
+const bookFrom = () => modelLanguage(bookLanguage());
+
+// The models a translation needs: one, or two through English. Mozilla translates Croatian,
+// Serbian and Bosnian into English with one model.
+function modelPairs(from, to) {
+  if (from === to) return [];
+  const src = ['hr', 'sr', 'bs'].includes(from) ? 'hbs' : from;
+  if (src === 'en' || to === 'en') return [`${src}-${to}`];
+  return [`${src}-en`, `en-${to}`];
+}
+
+// The apps can download Mozilla's models; web pages can't.
+function canDownloadModels() { return !!(window.readerHost || window.Capacitor?.isNativePlatform?.()); }
+const translationEngine = () => (canDownloadModels() ? 'mozilla' : 'Translator' in self ? 'browser' : 'link');
+
+const modelStore = {
+  get: pair => store(['translations'], 'readonly', s => s.get(pair)),
+  put: (pair, value) => store(['translations'], 'readwrite', s => { s.put(value, pair); }),
+  remove: pair => store(['translations'], 'readwrite', s => { s.delete(pair); }),
+  pairs: () => store(['translations'], 'readonly', s => s.getAllKeys()),
+};
+let downloadedPairs = new Set();
+const languageDownloads = new Map(); // language -> { progress, controller, promise, error }
+async function refreshDownloadedPairs() {
+  try { downloadedPairs = new Set(await modelStore.pairs()); } catch { downloadedPairs = new Set(); }
+}
+
+let registry = null, registryData = null;
+function mozillaRegistry() {
+  registry ??= fetch(MOZILLA_REGISTRY).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+  registry.then(data => { registryData = data; }, () => { registry = null; });
+  return registry;
+}
+
+// The model Mozilla released for a pair; on a phone, the smaller one where there are two.
+function registryEntry(reg, pair) {
+  const entries = reg?.models?.[pair] || [];
+  const phone = matchMedia('(pointer: coarse)').matches;
+  const order = ['Release', phone ? 'Release Android' : 'Release Desktop', phone ? 'Release Desktop' : 'Release Android', 'Nightly'];
+  for (const status of order) {
+    const entry = entries.find(e => e.releaseStatus === status);
+    if (entry) return entry;
+  }
+  return entries[0] || null;
+}
+// About how much a language downloads, in MB: its models, gzipped.
+function languageSize(code) {
+  if (!registryData) return 0;
+  let mb = 0;
+  for (const pair of modelPairs(bookFrom(), code)) {
+    if (downloadedPairs.has(pair)) continue;
+    const entry = registryEntry(registryData, pair);
+    if (!entry) return 0;
+    mb += ((entry.files.model.uncompressedSize || 17e6) * 0.77 + 2.4e6) / 1e6;
+  }
+  return Math.round(mb);
+}
+
+async function downloadPair(pair, signal, onProgress) {
+  const reg = await mozillaRegistry();
+  const entry = registryEntry(reg, pair);
+  if (!entry) throw Object.assign(new Error(`No model for ${pair}`), { noModel: true });
+  const f = entry.files;
+  const parts = [['model', f.model, 0.86], ['lex', f.lexicalShortlist, 0.1],
+    ...(f.vocab ? [['vocab', f.vocab, 0.04]] : [['vocab', f.srcVocab, 0.02], ['vocab', f.trgVocab, 0.02]])];
+  const files = { vocabs: [] };
+  let done = 0;
+  for (const [kind, file, weight] of parts) {
+    const blob = await fetchWithProgress(`${reg.baseUrl}/${file.path}`, signal, p => onProgress(done + p * weight));
+    done += weight;
+    onProgress(done);
+    if (kind === 'vocab') files.vocabs.push(blob); else files[kind] = blob;
+  }
+  const size = files.model.size + files.lex.size + files.vocabs.reduce((n, b) => n + b.size, 0);
+  await modelStore.put(pair, { files, size, architecture: entry.architecture, when: Date.now() });
+  downloadedPairs.add(pair);
+}
+
+function downloadLanguage(code) {
+  if (languageDownloads.has(code)) return languageDownloads.get(code).promise;
+  const pairs = modelPairs(bookFrom(), code).filter(p => !downloadedPairs.has(p));
+  const controller = new AbortController();
+  const entry = { progress: 0, controller };
+  entry.promise = (async () => {
+    try {
+      for (let i = 0; i < pairs.length; i++) {
+        await downloadPair(pairs[i], controller.signal, p => {
+          const before = Math.round(entry.progress * 100);
+          entry.progress = (i + p) / pairs.length;
+          if (Math.round(entry.progress * 100) !== before) languageProgress(code);
+        });
+      }
+      navigator.storage?.persist?.().catch(() => {});
+      return true;
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        console.warn('Could not download the language', err);
+        failedLanguages.set(code, err.noModel ? 'none' : 'download');
+      }
+      return false;
+    } finally {
+      languageDownloads.delete(code);
+      languageProgress(code);
+    }
+  })();
+  failedLanguages.delete(code);
+  languageDownloads.set(code, entry);
+  languageProgress(code);
+  return entry.promise;
+}
+const failedLanguages = new Map(); // language -> why its download failed: 'none' (no model) or 'download'
+
+function languageProgress(code) {
+  if (els.languages.matches(':popover-open')) renderLanguages();
+  if (translation.to === code && !els.define.hidden) showTranslation(cardText);
+}
+
+// Bergamot runs in a worker; it keeps a few language models loaded.
+const bergamot = {
+  worker: null, seq: 0, calls: new Map(), loaded: new Set(), loading: new Map(),
+
+  call(msg, transfer = []) {
+    if (!this.worker) {
+      this.worker = new Worker(new URL('translate/bergamot.js', location.href), { type: 'module' });
+      this.worker.onmessage = ({ data }) => {
+        const call = this.calls.get(data.id);
+        if (!call) return;
+        this.calls.delete(data.id);
+        if (data.type === 'error') call.reject(Object.assign(new Error(data.message), { missing: data.missing }));
+        else call.resolve(data);
+      };
+      this.worker.onerror = e => {
+        e.preventDefault?.();
+        for (const call of this.calls.values()) call.reject(new Error(e.message || 'The translator stopped working'));
+        this.calls.clear();
+        this.worker?.terminate();
+        this.worker = null;
+        this.loaded.clear();
+      };
+    }
+    const id = ++this.seq;
+    return new Promise((resolve, reject) => {
+      this.calls.set(id, { resolve, reject });
+      this.worker.postMessage({ ...msg, id }, transfer);
+    });
+  },
+
+  load(pair) {
+    if (this.loaded.has(pair)) return Promise.resolve();
+    if (!this.loading.has(pair)) {
+      const promise = (async () => {
+        const saved = await modelStore.get(pair);
+        if (!saved) throw new Error(`${pair} isn't downloaded`);
+        const files = {
+          model: await saved.files.model.arrayBuffer(),
+          lex: await saved.files.lex.arrayBuffer(),
+          vocabs: await Promise.all(saved.files.vocabs.map(v => v.arrayBuffer())),
+        };
+        await this.call({ type: 'load', pair, files }, [files.model, files.lex, ...files.vocabs]);
+        this.loaded.add(pair);
+      })().finally(() => this.loading.delete(pair));
+      this.loading.set(pair, promise);
+    }
+    return this.loading.get(pair);
+  },
+
+  async translate(pairs, text) {
+    for (let attempt = 0; ; attempt++) {
+      for (const pair of pairs) await this.load(pair);
+      try {
+        return (await this.call({ type: 'translate', pairs, text })).text;
+      } catch (err) {
+        if (!err.missing || attempt) throw err;
+        this.loaded.delete(err.missing); // let go to make room: load it again
+      }
+    }
+  },
+};
+
+// The browser's own translator (Chrome and Edge on computers): it fetches its languages itself.
+const browserTranslator = {
+  made: new Map(),
+  async translate(from, to, text, onProgress) {
+    const key = `${from}>${to}`;
+    if (!this.made.has(key)) {
+      const options = { sourceLanguage: bcp47(from), targetLanguage: bcp47(to) };
+      const promise = (async () => {
+        if (await Translator.availability(options) === 'unavailable') throw Object.assign(new Error('unavailable'), { unavailable: true });
+        return Translator.create({ ...options, monitor(m) { m.addEventListener('downloadprogress', e => onProgress?.(e.loaded)); } });
+      })();
+      promise.catch(() => this.made.delete(key));
+      this.made.set(key, promise);
+    }
+    return (await this.made.get(key)).translate(text);
+  },
+};
+
+const GOOGLE_CODES = { zh: 'zh-CN', zh_hant: 'zh-TW', nb: 'no', hbs: 'auto' };
+const googleUrl = (text, from, to) => `https://translate.google.com/?sl=${GOOGLE_CODES[from] || from}&tl=${GOOGLE_CODES[to] || to}&text=${encodeURIComponent(text.slice(0, 4000))}&op=translate`;
+
+function actionButton(label, onClick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'translation-action';
+  b.textContent = label;
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+let translateSeq = 0, cardText = '', cardMode = 'word';
+
+// The translation on the card, for the text selected.
+async function showTranslation(text) {
+  const seq = ++translateSeq;
+  const to = translation.to, from = bookFrom(), out = els.translationText;
+  els.translation.hidden = cardMode === 'word' && !to;
+  els.translateBtn.hidden = cardMode !== 'word' || !!to;
+  els.translationLang.textContent = to ? languageName(to) : 'Choose a language';
+  const show = (message, kind = '') => {
+    out.className = `translation-text${kind ? ' ' + kind : ''}`;
+    out.lang = kind ? '' : bcp47(to);
+    out.textContent = message;
+  };
+  if (!to) { show(''); out.append(actionButton('Choose a language to translate into', openLanguages)); return; }
+  if (to === from) { show(`This book is in ${languageName(to)}.`, 'waiting'); return; }
+  const engine = translationEngine();
+  if (engine === 'link') {
+    show('');
+    const a = Object.assign(document.createElement('a'), { className: 'translation-action', href: googleUrl(text, from, to), target: '_blank', rel: 'noopener noreferrer', textContent: `Translate into ${languageName(to)} with Google Translate` });
+    out.append(a);
+    return;
+  }
+  if (engine === 'mozilla') {
+    const pairs = modelPairs(from, to);
+    if (pairs.some(p => !downloadedPairs.has(p))) {
+      const d = languageDownloads.get(to);
+      if (d) { show(`Downloading ${languageName(to)} · ${Math.round(d.progress * 100)}%`, 'waiting'); return; }
+      const failed = failedLanguages.get(to);
+      if (failed === 'none') { show(`There’s no translation from ${languageName(from)} to ${languageName(to)} yet.`, 'bad'); return; }
+      show(failed ? `${languageName(to)} couldn’t be downloaded. Check the internet connection.` : '', failed ? 'bad' : 'waiting');
+      out.append(actionButton(failed ? 'Try again' : `Download ${languageName(to)} to translate`, () => downloadLanguage(to)));
+      return;
+    }
+    show('Translating…', 'waiting');
+    try {
+      const result = await bergamot.translate(pairs, text);
+      if (seq === translateSeq) show(result);
+    } catch (err) {
+      console.warn('Could not translate', err);
+      if (seq === translateSeq) show('This couldn’t be translated. Try selecting it again.', 'bad');
+    }
+    return;
+  }
+  show('Translating…', 'waiting');
+  try {
+    const result = await browserTranslator.translate(from, to, text, p => {
+      if (seq === translateSeq && p < 1) show(`Getting ${languageName(to)} ready · ${Math.round(p * 100)}%`, 'waiting');
+    });
+    if (seq === translateSeq) show(result);
+  } catch (err) {
+    if (seq !== translateSeq) return;
+    if (err.name === 'NotAllowedError') { show(''); out.append(actionButton(`Translate into ${languageName(to)}`, () => showTranslation(text))); return; }
+    show(err.unavailable ? `This browser can’t translate ${languageName(from)} into ${languageName(to)}. ` : 'This couldn’t be translated here. ', 'bad');
+    out.append(Object.assign(document.createElement('a'), { href: googleUrl(text, from, to), target: '_blank', rel: 'noopener noreferrer', textContent: 'Try Google Translate' }));
+  }
+}
+
+// The card's foot: where the meaning or translation comes from, and a link for more.
+function setCardFoot(mode, text) {
+  const engine = translationEngine();
+  els.translateBtn.hidden = mode !== 'word' || !!translation.to;
+  if (mode === 'word') {
+    els.defineSource.textContent = 'WordNet 3.1';
+    els.defineMore.textContent = 'More on Wiktionary';
+    els.defineMore.href = `https://en.wiktionary.org/wiki/${encodeURIComponent(text)}`;
+    els.defineMore.hidden = false;
+  } else {
+    els.defineSource.textContent = engine === 'mozilla' ? 'Firefox Translations · on this device' : engine === 'browser' ? 'Translated by your browser' : '';
+    els.defineMore.textContent = 'Google Translate';
+    els.defineMore.href = googleUrl(text, bookFrom(), translation.to || 'en');
+    els.defineMore.hidden = engine === 'link' || !translation.to;
+  }
+  els.defineFoot.hidden = !els.defineSource.textContent && els.defineMore.hidden && els.translateBtn.hidden;
+}
+
+function refreshCard() {
+  if (els.define.hidden || !cardText) return;
+  setCardFoot(cardMode, cardText);
+  showTranslation(cardText);
+}
+
+/* --- Choosing the language --- */
+
+function openLanguages() {
+  els.languagesSearch.value = '';
+  renderLanguages();
+  if (!els.languages.matches(':popover-open')) els.languages.showPopover();
+  if (translationEngine() === 'mozilla' && !registryData) mozillaRegistry().then(renderLanguages, () => {});
+  if (matchMedia('(pointer: fine)').matches) els.languagesSearch.focus();
+}
+
+function chooseLanguage(code) {
+  translation.to = code;
+  saveTranslation();
+  els.languages.hidePopover();
+  if (translationEngine() === 'mozilla' && modelPairs(bookFrom(), code).some(p => !downloadedPairs.has(p))) downloadLanguage(code);
+  refreshCard();
+}
+
+async function removeLanguage(code) {
+  const pairs = modelPairs(bookFrom(), code);
+  const pair = pairs[pairs.length - 1]; // the model into the language; one from the book's language may serve others
+  languageDownloads.get(code)?.controller.abort();
+  try { await modelStore.remove(pair); } catch {}
+  downloadedPairs.delete(pair);
+  renderLanguages();
+  refreshCard();
+}
+
+function renderLanguages() {
+  const engine = translationEngine(), from = bookFrom();
+  els.languagesNote.textContent = engine === 'mozilla'
+    ? 'Translated on this device by Firefox Translations, Mozilla’s open-source translator. Each language downloads once (15–40 MB), then translates offline.'
+    : engine === 'browser'
+      ? 'Translated on this device by your browser’s own translator. The apps translate offline in the same way, with Mozilla’s open-source Firefox Translations.'
+      : 'This browser can’t translate on the device, so translations open in Google Translate. The apps translate offline, with Mozilla’s open-source Firefox Translations.';
+  const query = els.languagesSearch.value.trim().toLowerCase();
+  const languages = TRANSLATE_TO.filter(code => code !== from)
+    .map(code => ({ code, name: languageName(code), native: nativeName(code) }))
+    .filter(l => !query || l.name.toLowerCase().includes(query) || l.native.toLowerCase().includes(query) || l.code === query)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const ready = code => modelPairs(from, code).every(p => downloadedPairs.has(p));
+  const rows = [];
+  const group = text => rows.push(Object.assign(document.createElement('h3'), { className: 'voice-group', textContent: text }));
+  const row = l => {
+    const div = document.createElement('div');
+    div.className = 'voice';
+    if (translation.to === l.code) div.setAttribute('aria-current', 'true');
+    const pick = document.createElement('button');
+    pick.type = 'button';
+    pick.className = 'voice-pick';
+    pick.innerHTML = '<span class="voice-name"></span><span class="voice-about"></span>';
+    pick.firstChild.textContent = l.name;
+    pick.lastChild.textContent = l.native;
+    pick.lastChild.lang = bcp47(l.code);
+    pick.addEventListener('click', () => chooseLanguage(l.code));
+    const d = languageDownloads.get(l.code);
+    let state = '';
+    if (engine === 'mozilla') {
+      const mb = languageSize(l.code);
+      state = d ? `${Math.round(d.progress * 100)}%` : ready(l.code) ? 'On device' : mb ? `${mb} MB` : '';
+    }
+    div.append(pick, document.createElement('span'), Object.assign(document.createElement('span'), { className: 'voice-state', textContent: state }));
+    if (engine === 'mozilla' && (ready(l.code) || d)) {
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'voice-remove';
+      x.textContent = '×';
+      x.title = d ? 'Stop downloading' : 'Delete this language from the device';
+      x.setAttribute('aria-label', d ? `Stop downloading ${l.name}` : `Delete ${l.name} from this device`);
+      x.addEventListener('click', () => removeLanguage(l.code));
+      div.append(x);
+    } else div.append(document.createElement('span'));
+    rows.push(div);
+  };
+  if (engine === 'mozilla') {
+    const here = languages.filter(l => ready(l.code) || languageDownloads.has(l.code));
+    if (here.length) { group('On this device'); here.forEach(row); }
+    const rest = languages.filter(l => !here.includes(l));
+    if (rest.length) { group(here.length ? 'More languages' : 'Languages'); rest.forEach(row); }
+  } else if (languages.length) {
+    group('Languages');
+    languages.forEach(row);
+  }
+  if (!languages.length) rows.push(Object.assign(document.createElement('p'), { className: 'voices-none', textContent: 'No language matches.' }));
+  els.languageList.replaceChildren(...rows);
 }
 
 /* ---------- Reading aloud ---------- */
@@ -2248,13 +2731,13 @@ function bookLanguage() {
   if (languages.has(book)) return languages.get(book);
   const said = (book.language || '').toLowerCase().replace('_', '-');
   let lang = said.startsWith('en') ? 'en' : said;
-  if (lang !== 'en' && main.doc?.body) {
-    const words = (main.doc.body.textContent.match(/\p{L}+/gu) || []).slice(0, 3000);
-    if (words.length >= 30) {
-      const common = words.filter(w => ENGLISH_WORDS.has(w.toLowerCase())).length;
-      if (common / words.length > 0.12) lang = 'en';
-      else if (words.length < 200) return said || 'en'; // too little to tell yet; check again later
-    }
+  if (lang !== 'en') {
+    const text = book.sample?.length > 600 ? book.sample : main.doc?.body?.textContent || '';
+    const words = (text.match(/\p{L}+/gu) || []).slice(0, 3000);
+    if (words.length < 30) return said || 'en'; // nothing to tell by yet (a cover); check again later
+    const common = words.filter(w => ENGLISH_WORDS.has(w.toLowerCase())).length;
+    if (common / words.length > 0.12) lang = 'en';
+    else if (words.length < 200) return said || 'en'; // too little to tell yet; check again later
   }
   lang ||= 'en';
   languages.set(book, lang);
@@ -2470,8 +2953,12 @@ async function refreshDownloaded() {
   try { downloaded = new Set(await voiceStore.ids()); } catch { downloaded = new Set(); }
 }
 
-async function fetchWithProgress(url, signal, onProgress) {
-  const response = await fetch(url, { signal });
+// In the phone apps, fetch goes through the app (so Mozilla's models can be downloaded: see
+// Translation); the voices' server lets web pages download them, so they use the web view's own.
+const webFetch = (url, options) => (window.CapacitorWebFetch ? window.CapacitorWebFetch(url, options) : fetch(url, options));
+
+async function fetchWithProgress(url, signal, onProgress, fetcher = fetch) {
+  const response = await fetcher(url, { signal });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const total = Number(response.headers.get('content-length')) || 0;
   if (!response.body || !total) return response.blob();
@@ -2494,14 +2981,14 @@ async function downloadVoice(voice) {
   const entry = { progress: 0, controller };
   entry.promise = (async () => {
     try {
-      const config = await (await fetch(voice.config, { signal: controller.signal })).json();
+      const config = await (await webFetch(voice.config, { signal: controller.signal })).json();
       const model = await fetchWithProgress(voice.model, controller.signal, p => {
         const before = Math.round(entry.progress * 100);
         entry.progress = p;
         if (Math.round(p * 100) === before) return; // shown in whole percent
         if (els.voices.matches(':popover-open')) renderVoices();
         if (say.waitingFor === voice.key) sayStatus(`Downloading ${voice.label} · ${Math.round(p * 100)}%`);
-      });
+      }, webFetch);
       await voiceStore.put(voice.id, { config, model, size: model.size, when: Date.now() });
       navigator.storage?.persist?.().catch(() => {});
       downloaded.add(voice.id);
@@ -3008,10 +3495,10 @@ const COVER_FILE_BYTES = 80 * 1024 * 1024; // bigger books get a drawn cover
 const store = (() => {
   let opening = null;
   const open = () => opening ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open('book-reader', 3);
+    const req = indexedDB.open('book-reader', 4);
     req.onupgradeneeded = () => {
       const db = req.result;
-      for (const [name, options] of [['books', { keyPath: 'key' }], ['files'], ['found', { keyPath: 'id' }], ['covers'], ['voices']]) {
+      for (const [name, options] of [['books', { keyPath: 'key' }], ['files'], ['found', { keyPath: 'id' }], ['covers'], ['voices'], ['translations']]) {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, options);
       }
     };
@@ -3572,6 +4059,15 @@ window.speechSynthesis?.addEventListener?.('voiceschanged', () => {
 });
 refreshDownloaded();
 updatePlayer();
+els.translateBtn.addEventListener('click', openLanguages);
+els.translationLang.addEventListener('click', openLanguages);
+els.languagesSearch.addEventListener('input', renderLanguages);
+els.languagesSearch.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  els.languageList.querySelector('.voice-pick')?.click(); // the first match
+});
+refreshDownloadedPairs();
 els.backBtn.addEventListener('click', showReader);
 for (const button of document.querySelectorAll('.scan-btn')) {
   button.hidden = !scanner;

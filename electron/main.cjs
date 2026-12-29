@@ -2,7 +2,7 @@
 // Books opened from the system (double-clicked, "Open with", dropped on the app icon)
 // or from File > Open are read here and handed to the page, and the library's scan looks
 // through your home folder for books.
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, protocol, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, protocol, session, shell } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -10,7 +10,10 @@ const { pathToFileURL } = require('node:url');
 const ROOT = path.join(__dirname, '..');
 const PAGE = 'app://reader/index.html';
 const SITE = 'https://rakgowda.github.io/book-reader/';
-const SERVED = /^\/(index\.html|dictionary\/[a-z_]\.json|(pdfjs|speech)\/[\w.-]+(\/[\w.-]+)?)$/;
+const SERVED = /^\/(index\.html|dictionary\/[a-z_]\.json|(pdfjs|speech|translate)\/[\w.-]+(\/[\w.-]+)?)$/;
+// Mozilla's translation models. Its server lets only Mozilla's own pages download them, but the
+// app is no web page, so it lets the reader page download them too.
+const MOZILLA_MODELS = 'https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/*';
 const TYPES = { '.html': 'text/html', '.json': 'application/json', '.js': 'text/javascript', '.wasm': 'application/wasm', '.ttf': 'font/ttf' };
 
 // The page is served from its own origin, so its library and settings are kept between runs.
@@ -172,7 +175,12 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    // The page, the dictionary's files and the PDF reader's; nothing else of the app is served.
+    session.defaultSession.webRequest.onHeadersReceived({ urls: [MOZILLA_MODELS] }, (details, callback) => {
+      const headers = Object.fromEntries(Object.entries(details.responseHeaders || {}).filter(([name]) => name.toLowerCase() !== 'access-control-allow-origin'));
+      callback({ responseHeaders: { ...headers, 'Access-Control-Allow-Origin': ['app://reader'] } });
+    });
+    // The page, the dictionary's files, the PDF reader's and the voice and translation code;
+    // nothing else of the app is served.
     protocol.handle('app', async request => {
       const { host, pathname } = new URL(request.url);
       const file = pathname === '/' ? '/index.html' : pathname;

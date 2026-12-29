@@ -4,6 +4,9 @@
   "webDir": "www",
   "backgroundColor": "#fcfcfa",
   "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
     "SystemBars": {
       "insetsHandling": "native",
       "initialViewportFitValueHint": "cover"

@@ -12,6 +12,7 @@ on:
       - dictionary/**
       - pdfjs/**
       - speech/**
+      - translate/**
       - electron/**
       - android/**
       - ios/**
