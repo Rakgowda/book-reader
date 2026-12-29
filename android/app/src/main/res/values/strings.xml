@@ -4,4 +4,9 @@
     <string name="title_activity_main">Book Reader</string>
     <string name="package_name">io.github.rakgowda.bookreader</string>
     <string name="custom_url_scheme">io.github.rakgowda.bookreader</string>
+    <string name="reading_channel">Reading aloud</string>
+    <string name="reading_back">Previous sentence</string>
+    <string name="reading_play">Play</string>
+    <string name="reading_pause">Pause</string>
+    <string name="reading_next">Next sentence</string>
 </resources>

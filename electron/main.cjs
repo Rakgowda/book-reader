@@ -14,6 +14,8 @@ const SERVED = /^\/(index\.html|dictionary\/[a-z_]\.json|(pdfjs|speech|translate
 // Mozilla's translation models. Its server lets only Mozilla's own pages download them, but the
 // app is no web page, so it lets the reader page download them too.
 const MOZILLA_MODELS = 'https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/*';
+// Project Gutenberg's books, which the library's Free books page downloads.
+const GUTENBERG = 'https://*.gutenberg.org/*';
 const TYPES = { '.html': 'text/html', '.json': 'application/json', '.js': 'text/javascript', '.wasm': 'application/wasm', '.ttf': 'font/ttf' };
 
 // The page is served from its own origin, so its library and settings are kept between runs.
@@ -175,7 +177,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
-    session.defaultSession.webRequest.onHeadersReceived({ urls: [MOZILLA_MODELS] }, (details, callback) => {
+    session.defaultSession.webRequest.onHeadersReceived({ urls: [MOZILLA_MODELS, GUTENBERG] }, (details, callback) => {
       const headers = Object.fromEntries(Object.entries(details.responseHeaders || {}).filter(([name]) => name.toLowerCase() !== 'access-control-allow-origin'));
       callback({ responseHeaders: { ...headers, 'Access-Control-Allow-Origin': ['app://reader'] } });
     });

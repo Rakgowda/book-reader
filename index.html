@@ -83,6 +83,14 @@
   .book-title { font-style: italic; }
   .book-author { color: var(--muted); margin-left: .7em; }
   @media (max-width: 560px) { .book-author { display: none; } }
+  /* On phones, Contents and Library are pictures, to leave room for the book's title. */
+  .tool .icon { display: none; }
+  @media (max-width: 640px) {
+    .tool .icon { display: block; }
+    .tool .label, #find-btn { display: none; }
+    .top .tool { padding: .55rem .6rem; }
+    .top .side { gap: 0; }
+  }
 
   main { position: relative; min-height: 0; overflow: hidden; margin: 0 var(--inset-right) 0 var(--inset-left); }
   #page { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--paper); }
@@ -123,7 +131,7 @@
   .bottom { position: relative; padding-bottom: var(--inset-bottom); }
   .progress { position: absolute; inset: 0 0 auto 0; height: 2px; background: var(--rule); }
   .progress-fill { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .2s; }
-  .where { min-width: 0; display: flex; justify-content: center; align-items: baseline; gap: .75rem; }
+  .where { min-width: 0; display: flex; justify-content: center; align-items: baseline; gap: .75rem; padding: .4rem .2rem; border: 0; border-radius: 6px; background: none; }
   .chapter-name { min-width: 0; font: .95rem var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .page-no, .percent { font-size: .8rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
   @media (max-width: 520px) { .wide { display: none; } }
@@ -153,6 +161,15 @@
   .player .speed { min-width: 3.1rem; font-variant-numeric: tabular-nums; }
   .player .voice-btn { display: block; max-width: 9.5rem; overflow: hidden; text-overflow: ellipsis; line-height: 2.2rem; }
   .player .voice-btn::after { content: "▾"; margin-left: .3em; font-size: .7em; opacity: .7; }
+  .player .sleep-btn { display: flex; align-items: center; justify-content: center; gap: .3rem; font-variant-numeric: tabular-nums; }
+  .player .sleep-btn[aria-pressed="true"] { color: var(--accent); }
+  .player .sleep-btn span:empty { display: none; }
+  .voices.sleep-menu { width: 14rem; padding: .9rem .4rem .5rem; }
+  .voices.sleep-menu h2 { margin: 0 .6rem .35rem; }
+  .sleep-menu button { display: block; width: 100%; padding: .5rem .6rem; border: 0; border-radius: 8px; background: none; text-align: left; }
+  .sleep-menu button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .sleep-menu button[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 500; }
+  .sleep-menu button[aria-checked="true"]::after { content: " ✓"; color: var(--accent); }
   .player .sep { width: 1px; height: 1.3rem; margin: 0 .2rem; background: var(--rule); }
   @media (max-width: 420px) { .player .voice-btn { max-width: 6.5rem; } .player .sep { display: none; } }
   .voices {
@@ -187,16 +204,43 @@
   }
   .languages-search:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 0; border-color: transparent; }
 
-  /* Contents drawer */
+  /* The drawer: the contents, your highlights and bookmarks, and search */
   .toc {
     position: absolute; inset: 0 auto 0 0; z-index: 3; width: min(22rem, 88vw);
-    overflow-y: auto; padding: 1.25rem 0 2rem; background: var(--paper);
+    overflow-y: auto; overscroll-behavior: contain; padding: 0 0 2rem; background: var(--paper);
     border-right: 1px solid var(--rule); box-shadow: 1rem 0 2.5rem -1.5rem var(--shadow);
     transform: translateX(-100%); visibility: hidden;
     transition: transform .25s cubic-bezier(.2, .7, .3, 1), visibility 0s .25s;
   }
   .toc.open { transform: none; visibility: visible; transition: transform .25s cubic-bezier(.2, .7, .3, 1); }
-  .toc h2 { margin: 0 1.5rem .75rem; font: 400 1.35rem var(--serif); }
+  .drawer-head { position: sticky; top: 0; z-index: 1; padding: .8rem 1rem .5rem; background: var(--paper); }
+  .drawer-tabs { display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px; border: 1px solid var(--rule); border-radius: 8px; }
+  .toc .drawer-tabs button { padding: .38rem .2rem; border: 0; border-radius: 6px; text-align: center; font: .88rem var(--sans); }
+  .toc .drawer-tabs button[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+  .time-left { margin: .1rem 1.5rem .8rem; font-size: .8rem; line-height: 1.5; color: var(--muted); }
+  .time-left:empty { display: none; }
+  .toc .find-input {
+    display: block; width: 100%; margin-top: .6rem; padding: .5rem .75rem; border: 1px solid var(--rule); border-radius: 8px;
+    background: var(--paper); font-size: .95rem;
+  }
+  .find-input:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 0; border-color: transparent; }
+  .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: .1rem 1.5rem .4rem; font-size: .8rem; color: var(--muted); }
+  .toc .panel-head button { width: auto; padding: 0; border: 0; color: var(--accent); font: .82rem var(--sans); }
+  .place-chapter { margin: .9rem 1.5rem .2rem; font: 600 .7rem/1.4 var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .place { position: relative; }
+  .toc .place > button:first-child { padding: .5rem 2.6rem .5rem 1.5rem; border-left: 0; font: .95rem/1.45 var(--serif); }
+  .place-quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }
+  .place[data-color] .place-quote { padding-left: .6rem; border-left: 3px solid var(--mark); }
+  .place-note { display: block; margin-top: .25rem; padding-left: .75rem; font: .84rem/1.45 var(--sans); color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+  .place-kind { display: flex; align-items: center; gap: .3rem; font: .76rem var(--sans); color: var(--muted); }
+  .place-kind svg { width: .8rem; height: .8rem; fill: var(--danger); }
+  .place b { font-weight: 700; color: var(--accent); }
+  .toc .place-remove { position: absolute; top: .35rem; right: .8rem; width: 1.9rem; height: 1.9rem; padding: 0; border: 0; border-radius: 50%; color: var(--muted); font: 1.1rem/1 var(--sans); text-align: center; }
+  .toc .place-remove:hover { color: var(--danger); }
+  [data-color="yellow"] { --mark: #e8b90f; } [data-color="green"] { --mark: #58a95c; }
+  [data-color="blue"] { --mark: #4b8fdf; } [data-color="pink"] { --mark: #dd6594; }
+  /* A bookmarked page has a ribbon at its top corner. */
+  .ribbon { position: absolute; top: -1px; right: max(.7rem, 1.2%); z-index: 1; width: 1.15rem; height: 2rem; pointer-events: none; background: var(--danger); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
   .toc ol { list-style: none; margin: 0; padding: 0; }
   .toc-none { margin: 0 1.5rem; color: var(--muted); }
   .toc button {
@@ -216,6 +260,7 @@
   .display {
     --sel: var(--accent);
     position: fixed; inset: calc(var(--bar) + var(--inset-top) + .4rem) calc(.5rem + var(--inset-right)) auto auto; margin: 0; width: 17rem; padding: 1rem;
+    max-height: calc(100vh - 2 * var(--bar) - var(--inset-top) - var(--inset-bottom) - .8rem); overflow-y: auto; overscroll-behavior: contain;
     border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink);
     box-shadow: 0 1.25rem 2.5rem -1.25rem var(--shadow);
   }
@@ -244,6 +289,8 @@
   .segmented .serif { font-family: var(--serif); font-size: .95rem; }
   .swatch input, .segmented input { position: absolute; opacity: 0; pointer-events: none; }
   .segmented.pair { grid-template-columns: repeat(2, 1fr); }
+  .segmented.four { grid-template-columns: 1.25fr 1fr 1fr 1fr; }
+  .segmented.four label { font-size: .82rem; }
   .setting-note { margin: .45rem 0 0; font-size: .78rem; color: var(--muted); }
 
   /* ---------- Library: the books you've opened and the books found on this device, on shelves ---------- */
@@ -251,8 +298,86 @@
      instead of making the page as wide as the row. */
   .welcome.has-books { grid-template-columns: minmax(0, 1fr); place-items: start center; }
   .welcome.has-books .welcome-inner { grid-template-columns: minmax(0, 1fr); width: min(72rem, 100%); min-width: 0; justify-items: stretch; gap: 1.1rem; }
-  .welcome:not(.has-books) :is(.home-head, .home-tools, .shelves) { display: none; }
-  .welcome.has-books :is(.title-page, .scan-first) { display: none; }
+  .welcome:not(.has-books) :is(.home-head, .home-nav, .home-tools, .shelves) { display: none; }
+  .welcome.has-books :is(.title-page, .first-steps) { display: none; }
+  .welcome:not([data-tab="library"]) :is(.home-tools, .shelves, .scan-status, .scan-ask, #scan-btn) { display: none; }
+  .first-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+  .home-nav { display: flex; gap: 1.5rem; overflow-x: auto; border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); scrollbar-width: none; }
+  .home-nav button { flex: none; margin-bottom: -1px; padding: .35rem 0 .55rem; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: .95rem; }
+  .home-nav button:hover { color: var(--ink); }
+  .home-nav button[aria-current] { border-color: var(--accent); color: var(--ink); font-weight: 500; }
+  .home-nav button:focus-visible { outline-offset: -2px; }
+  @media (max-width: 480px) { .home-nav { justify-content: space-between; gap: .9rem; } .home-nav button { font-size: .88rem; } }
+  .home-panel { min-width: 0; padding-bottom: 1.5rem; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .empty-note { max-width: 32rem; padding: 1.5rem 0; }
+  .empty-note h2 { margin: 0 0 .4rem; font: 400 1.35rem/1.25 var(--serif); }
+  .empty-note p { margin: 0; color: var(--muted); font: 1rem/1.55 var(--serif); }
+  .panel-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: 1rem; color: var(--muted); font-size: .9rem; }
+
+  /* My words, and the flashcards */
+  .word-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr)); gap: .8rem; margin: 0; padding: 0; }
+  .word-list li, .flash { position: relative; padding: 1rem 1.15rem; border-radius: 12px; background: var(--paper); box-shadow: 0 1rem 2rem -1.75rem var(--shadow); }
+  .word-list h3 { display: flex; align-items: center; gap: .2rem; margin: 0 2rem .2rem 0; min-height: 2rem; font: 600 1.15rem/1.3 var(--serif); overflow-wrap: anywhere; }
+  .word-meaning p { margin: .25rem 0; font: 1rem/1.45 var(--serif); }
+  .word-pos { font: italic .88rem var(--serif); color: var(--muted); }
+  .word-translation { display: flex; align-items: center; flex-wrap: wrap; gap: .1rem .35rem; font-size: 1.1rem; color: var(--accent); }
+  .word-sentence { margin: .5rem 0; padding-left: .7rem; border-left: 2px solid var(--rule); font: italic .95rem/1.5 var(--serif); color: var(--muted); overflow-wrap: anywhere; }
+  .word-sentence b { color: var(--ink); }
+  .word-about { margin: .5rem 0 0; font-size: .76rem; color: var(--muted); }
+  .word-list .place-remove { position: absolute; top: .6rem; right: .6rem; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 1.1rem; line-height: 1; }
+  .word-list .place-remove:hover { color: var(--danger); }
+  .flash { display: flex; flex-direction: column; max-width: 34rem; min-height: 22rem; margin: .5rem auto; padding: 1.1rem 1.4rem 1.4rem; }
+  .flash-top { display: flex; justify-content: space-between; color: var(--muted); font-size: .85rem; }
+  .flash-top button { border: 0; padding: .2rem .3rem; background: none; color: var(--accent); }
+  .flash h2 { display: flex; align-items: center; justify-content: center; gap: .3rem; margin: 2.2rem 0 1rem; font: 400 2rem/1.2 var(--serif); text-align: center; overflow-wrap: anywhere; }
+  .flash-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin-top: auto; padding-top: 1.5rem; }
+  .flash-actions .pill { padding: .65rem 1.3rem; font-size: .95rem; }
+  .flash > .word-about { text-align: center; font-size: .95rem; }
+
+  /* Free books */
+  .free-tools { display: flex; flex-wrap: wrap; gap: .6rem; }
+  .free-tools .search { flex: 1 1 14rem; max-width: 28rem; }
+  .free-topics { display: flex; gap: .4rem; margin: .8rem 0; padding-bottom: .2rem; overflow-x: auto; scrollbar-width: none; }
+  .free-topics .pill { flex: none; padding: .35rem .85rem; }
+  .free-topics .pill[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .free-about { max-width: 46rem; margin: 0 0 1.1rem; font-size: .8rem; line-height: 1.5; color: var(--muted); }
+  .free-list { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 1.2rem 1.4rem; margin: 0; padding: 0; }
+  .free-list li { display: flex; gap: .9rem; min-width: 0; }
+  .free-list li > div { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+  .free-list .cover { --cover-w: 5rem; --cover-h: 7.5rem; flex: none; }
+  .free-list .cover-art { font-size: .6rem; }
+  .free-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font: 1rem/1.35 var(--serif); overflow-wrap: anywhere; }
+  .free-author { margin: .15rem 0 .6rem; font-size: .8rem; color: var(--muted); }
+  .free-list li > div > div { margin-top: auto; }
+  .free-list .pill { display: inline-block; padding: .35rem .9rem; color: var(--ink); text-decoration: none; font-variant-numeric: tabular-nums; }
+  .free-list .pill.solid { color: var(--paper); }
+  .free-error { display: block; margin-top: .3rem; font-size: .78rem; color: var(--danger); }
+  .free-status { margin: 1.4rem 0 0; color: var(--muted); }
+
+  /* Reading stats */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: .8rem; }
+  .stat { display: flex; flex-direction: column; padding: .9rem 1.1rem; border-radius: 12px; background: var(--paper); }
+  .stat-label { font-size: .82rem; color: var(--muted); }
+  .stat-value { margin: .15rem 0 .1rem; font: 400 1.6rem/1.2 var(--serif); }
+  .stat-more { font-size: .8rem; color: var(--muted); }
+  .days { position: relative; margin: .8rem 0 0; padding: 1rem 1.1rem .8rem; border-radius: 12px; background: var(--paper); }
+  .days figcaption { margin-bottom: 1.9rem; font-size: .82rem; color: var(--muted); }
+  .days-plot { position: relative; display: flex; height: 10rem; margin-left: 2rem; }
+  .days-line { position: absolute; left: 0; right: 0; height: 1px; background: var(--rule); pointer-events: none; }
+  .days-line span { position: absolute; right: calc(100% + .5rem); top: -.6em; font-size: .72rem; line-height: 1.2; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .days-slot { position: relative; flex: 1; display: flex; align-items: flex-end; justify-content: center; }
+  .days-bar { width: min(24px, 62%); border-radius: 4px 4px 0 0; background: var(--accent); }
+  .days-slot:hover .days-bar { background: color-mix(in srgb, var(--accent) 80%, var(--ink)); }
+  .days-tip { position: absolute; bottom: calc(100% + .35rem); padding: .25rem .6rem; border-radius: 6px; background: var(--ink); color: var(--paper); font-size: .78rem; white-space: nowrap; pointer-events: none; }
+  .days-axis { display: flex; margin: .35rem 0 0 2rem; }
+  .days-axis span { flex: 1; text-align: center; font-size: .72rem; color: var(--muted); }
+  .days-axis .now { color: var(--ink); font-weight: 600; }
+  .stats-title { margin: 1.5rem 0 .4rem; font: 400 1.2rem var(--serif); }
+  .stat-books { list-style: none; margin: 0; padding: .3rem 1.1rem; border-radius: 12px; background: var(--paper); }
+  .stat-books li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem 1rem; padding: .6rem 0; }
+  .stat-books li + li { border-top: 1px solid var(--rule); }
+  .stat-book { min-width: 0; font: 1rem/1.35 var(--serif); overflow-wrap: anywhere; }
   .home-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
   .home-head h1 { margin: 0; font: 400 2.1rem/1.1 var(--serif); letter-spacing: -.01em; }
   .home-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -268,7 +393,7 @@
   }
   @media (max-width: 480px) { /* on phones, back to the book on a row of its own; the others share one */
     .home-actions #back-btn { flex-basis: 100%; }
-    .home-actions .pill:not(#back-btn) { flex: 1 1 0; }
+    .home-actions .pill:not(#back-btn), .welcome:not([data-tab="library"]) .home-actions .pill { flex: 1 1 0; }
   }
   .pill:disabled { opacity: .6; cursor: progress; }
   .scan-status { margin: 0; max-width: 40rem; text-align: center; color: var(--muted); font-size: .88rem; }
@@ -375,6 +500,27 @@
   .define-head { display: flex; align-items: baseline; gap: .5rem; }
   .define-word { flex: 1; min-width: 0; margin: 0; font: 600 1.2rem/1.3 var(--serif); overflow-wrap: anywhere; }
   .define-close { flex: none; border: 0; padding: 0 .25rem; background: none; font-size: 1.35rem; line-height: 1; color: var(--muted); }
+  /* What you can do with the text you've selected, or a highlight you've pressed */
+  .mark-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .15rem .3rem; margin: .45rem -.3rem 0; }
+  .mark-dot { position: relative; width: 2.1rem; height: 2.1rem; padding: 0; border: 0; border-radius: 50%; background: none; }
+  .mark-dot::before { content: ""; position: absolute; inset: .42rem; border-radius: 50%; background: var(--mark); }
+  .mark-dot:hover::before { inset: .34rem; }
+  .mark-dot[aria-pressed="true"]::before { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--mark); }
+  .mark-tools .gap { flex: 1; }
+  .mark-tool { display: inline-flex; align-items: center; gap: .3rem; border: 0; border-radius: 1rem; padding: .4rem .6rem; background: none; color: var(--accent); font-size: .85rem; white-space: nowrap; }
+  .mark-tool:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .mark-tool svg { width: .95rem; height: .95rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+  .mark-tool[aria-pressed="true"] svg { fill: currentColor; }
+  .mark-tool.danger { color: var(--danger); }
+  .mark-note {
+    display: block; width: 100%; min-height: 3.6rem; max-height: 9rem; margin-top: .5rem; padding: .5rem .65rem; resize: none; field-sizing: content;
+    border: 1px solid var(--rule); border-radius: 8px; background: color-mix(in srgb, var(--ink) 3%, transparent); color: var(--ink); font: .95rem/1.45 var(--sans);
+  }
+  .mark-note:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 0; border-color: transparent; }
+  .hear { flex: none; display: inline-grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--accent); vertical-align: middle; }
+  .hear:hover { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  .hear svg { width: 1.1rem; height: 1.1rem; fill: currentColor; }
+  .hear.on { background: color-mix(in srgb, var(--accent) 16%, transparent); }
   .define-pos { margin: .6rem 0 0; font: 600 .7rem var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--accent); }
   .define-pos b { font-weight: 600; text-transform: none; letter-spacing: 0; font: italic 600 .9rem var(--serif); }
   .define ol { margin: .25rem 0 0; padding-left: 1.3rem; }
@@ -392,7 +538,8 @@
   }
   .define-translation { margin-top: .7rem; padding-top: .55rem; border-top: 1px solid var(--rule); }
   .define.text .define-translation { margin-top: .5rem; padding-top: 0; border-top: 0; }
-  .translation-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+  .translation-head { display: flex; align-items: center; gap: .3rem; min-height: 2rem; }
+  .translation-lang { margin-left: auto; }
   .translation-label { font: 600 .7rem var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--accent); }
   .translation-lang {
     max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; padding: .2rem .6rem; border-radius: 1rem;
@@ -419,7 +566,7 @@
 </head>
 <body>
 
-<section class="welcome" id="welcome">
+<section class="welcome" id="welcome" data-tab="library">
   <div class="welcome-inner">
     <header class="home-head">
       <h1>Library</h1>
@@ -429,6 +576,12 @@
         <button class="pill solid" id="open-file" type="button">Open a file</button>
       </div>
     </header>
+    <nav class="home-nav" aria-label="Library pages">
+      <button type="button" data-tab="library" aria-current="page">Books</button>
+      <button type="button" data-tab="words">My words</button>
+      <button type="button" data-tab="free">Free books</button>
+      <button type="button" data-tab="stats">Reading stats</button>
+    </nav>
     <div class="title-page" id="title-page">
       <div>
         <h1 id="welcome-title">Open a book</h1>
@@ -437,7 +590,7 @@
       </div>
       <p class="imprint">It opens right here in your browser.<br>Nothing is uploaded.</p>
     </div>
-    <button class="pill scan-btn scan-first" id="scan-first" type="button" hidden>Scan for books</button>
+    <div class="first-steps"><button class="pill scan-btn scan-first" id="scan-first" type="button" hidden>Scan for books</button><button class="pill" id="free-first" type="button">Find free books</button></div>
     <p class="scan-status" id="scan-status" role="status"></p>
     <section class="scan-ask" id="scan-ask" aria-labelledby="scan-ask-title" hidden>
       <h2 id="scan-ask-title">Find the books on this device</h2>
@@ -454,19 +607,24 @@
       <input class="search" type="search" id="search" placeholder="Search your books" aria-label="Search your books">
     </div>
     <div class="shelves" id="shelves"></div>
+    <section class="home-panel" id="words-panel" aria-label="My words" hidden></section>
+    <section class="home-panel" id="free-panel" aria-label="Free books" hidden></section>
+    <section class="home-panel" id="stats-panel" aria-label="Reading stats" hidden></section>
   </div>
 </section>
 
 <div class="reader" id="reader" hidden>
   <header class="bar top">
     <div class="side">
-      <button class="tool" id="toc-btn" type="button" aria-expanded="false" aria-controls="toc">Contents</button>
+      <button class="tool" id="toc-btn" type="button" aria-expanded="false" aria-controls="toc" aria-label="Contents"><span class="label">Contents</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v2H4zM4 11h16v2H4zM4 16.5h10v2H4z"/></svg></button>
     </div>
     <div class="running-head"><span class="book-title" id="book-title"></span><span class="book-author" id="book-author"></span></div>
     <div class="side end">
+      <button class="tool" id="find-btn" type="button" aria-label="Search in this book" title="Search in this book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.8a6.7 6.7 0 1 0 4.1 12l4.7 4.7 1.4-1.4-4.7-4.7a6.7 6.7 0 0 0-5.5-10.6Zm0 2a4.7 4.7 0 1 1 0 9.4 4.7 4.7 0 0 1 0-9.4Z"/></svg></button>
+      <button class="tool" id="bookmark-btn" type="button" aria-pressed="false" aria-label="Bookmark this page" title="Bookmark this page"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="bookmark-icon" d=""/></svg></button>
       <button class="tool" id="listen-btn" type="button" aria-pressed="false" aria-label="Read aloud" title="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h1.2a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1H5v-1a7 7 0 0 1 14 0v1h-2.2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1H18a3 3 0 0 0 3-3v-6a9 9 0 0 0-9-9Z"/></svg></button>
       <button class="tool" type="button" popovertarget="display" aria-label="Display settings"><span class="aa-icon" aria-hidden="true">Aa</span></button>
-      <button class="tool" id="library-btn" type="button">Library</button>
+      <button class="tool" id="library-btn" type="button" aria-label="Library"><span class="label">Library</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 4H7v16H3.5zM8.8 4h3.5v16H8.8zM14 5.1l3.4-.9 4 15-3.4.9z"/></svg></button>
     </div>
   </header>
 
@@ -484,11 +642,24 @@
     <section class="define" id="define" aria-label="Dictionary" aria-live="polite" hidden>
       <div class="define-head">
         <h2 class="define-word" id="define-word"></h2>
-        <button class="define-close" id="define-close" type="button" aria-label="Close the dictionary">×</button>
+        <button class="hear" id="hear-word" type="button" aria-label="Hear it" title="Hear it" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.3v5.4h3.4l4.8 4.4V4.9L7.4 9.3zM14.4 8.3a4.6 4.6 0 0 1 0 7.4l-1-1.4a2.9 2.9 0 0 0 0-4.6zM16.7 5.4a8.2 8.2 0 0 1 0 13.2l-1-1.4a6.5 6.5 0 0 0 0-10.4z"/></svg></button>
+        <button class="define-close" id="define-close" type="button" aria-label="Close">×</button>
       </div>
+      <div class="mark-tools" id="mark-tools">
+        <button class="mark-dot" data-color="yellow" type="button" aria-label="Highlight in yellow" title="Highlight"></button>
+        <button class="mark-dot" data-color="green" type="button" aria-label="Highlight in green" title="Highlight"></button>
+        <button class="mark-dot" data-color="blue" type="button" aria-label="Highlight in blue" title="Highlight"></button>
+        <button class="mark-dot" data-color="pink" type="button" aria-label="Highlight in pink" title="Highlight"></button>
+        <span class="gap"></span>
+        <button class="mark-tool" id="save-word" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/></svg><span></span></button>
+        <button class="mark-tool" id="mark-note-btn" type="button">Note</button>
+        <button class="mark-tool" id="copy-btn" type="button">Copy</button>
+        <button class="mark-tool danger" id="mark-delete" type="button" hidden>Delete</button>
+      </div>
+      <textarea class="mark-note" id="mark-note" placeholder="Add a note" aria-label="Your note" hidden></textarea>
       <div id="define-body"></div>
       <div class="define-translation" id="define-translation" hidden>
-        <div class="translation-head"><span class="translation-label">Translation</span><button class="translation-lang" id="translation-lang" type="button" aria-label="Language to translate into"></button></div>
+        <div class="translation-head"><span class="translation-label">Translation</span><button class="hear" id="hear-translation" type="button" aria-label="Hear the translation" title="Hear the translation" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.3v5.4h3.4l4.8 4.4V4.9L7.4 9.3zM14.4 8.3a4.6 4.6 0 0 1 0 7.4l-1-1.4a2.9 2.9 0 0 0 0-4.6zM16.7 5.4a8.2 8.2 0 0 1 0 13.2l-1-1.4a6.5 6.5 0 0 0 0-10.4z"/></svg></button><button class="translation-lang" id="translation-lang" type="button" aria-label="Language to translate into"></button></div>
         <p class="translation-text" id="translation-text" dir="auto"></p>
       </div>
       <div class="define-foot" id="define-foot"><span id="define-source">WordNet 3.1</span><button id="translate-btn" type="button">Translate</button><a id="define-more" target="_blank" rel="noopener noreferrer">More on Wiktionary</a></div>
@@ -502,26 +673,46 @@
         <span class="sep" aria-hidden="true"></span>
         <button class="speed" id="say-speed" type="button" aria-label="Reading speed" title="Reading speed">1×</button>
         <button class="voice-btn" id="say-voice" type="button" popovertarget="voices" aria-label="Voice">Voice</button>
+        <button class="sleep-btn" id="say-sleep" type="button" popovertarget="sleep-menu" aria-pressed="false" aria-label="Sleep timer" title="Sleep timer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.4 8.4 0 0 1 9.4 4a8.4 8.4 0 1 0 10.6 10.6Z"/></svg><span id="say-sleep-left"></span></button>
         <button id="say-close" type="button" aria-label="Stop reading aloud" title="Stop reading aloud">×</button>
       </div>
     </div>
+    <div class="ribbon" id="ribbon" hidden></div>
     <div class="scrim" id="scrim"></div>
-    <nav class="toc" id="toc" aria-labelledby="toc-heading">
-      <h2 id="toc-heading">Contents</h2>
-      <div id="toc-list"></div>
+    <nav class="toc" id="toc" aria-label="Contents, notes and search">
+      <div class="drawer-head">
+        <div class="drawer-tabs" role="tablist">
+          <button type="button" role="tab" data-panel="contents" aria-controls="panel-contents" aria-selected="true">Contents</button>
+          <button type="button" role="tab" data-panel="notes" aria-controls="panel-notes" aria-selected="false">Notes</button>
+          <button type="button" role="tab" data-panel="find" aria-controls="panel-find" aria-selected="false">Search</button>
+        </div>
+        <input class="find-input" id="find-input" type="search" placeholder="Search in this book" aria-label="Search in this book" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" hidden>
+      </div>
+      <div id="panel-contents" role="tabpanel" aria-label="Contents">
+        <p class="time-left" id="time-left"></p>
+        <div id="toc-list"></div>
+      </div>
+      <div id="panel-notes" role="tabpanel" aria-label="Notes" hidden>
+        <p class="panel-head"><span id="notes-count"></span><button id="notes-export" type="button">Export</button></p>
+        <div id="notes-list"></div>
+      </div>
+      <div id="panel-find" role="tabpanel" aria-label="Search" hidden>
+        <p class="panel-head"><span id="find-status" role="status"></span></p>
+        <div id="find-list"></div>
+      </div>
     </nav>
   </main>
 
   <footer class="bar bottom">
     <div class="progress" aria-hidden="true"><div class="progress-fill" id="progress-fill"></div></div>
     <div class="side"><button class="tool" id="prev" type="button" aria-label="Previous chapter">‹<span class="wide">&nbsp;Previous</span></button></div>
-    <div class="where"><span class="chapter-name" id="chapter-name"></span><span class="page-no" id="page-no"></span><span class="percent wide" id="percent"></span></div>
+    <button class="where" id="where" type="button" title="Show the time left"><span class="chapter-name" id="chapter-name"></span><span class="page-no" id="page-no"></span><span class="percent wide" id="percent"></span></button>
     <div class="side end"><button class="tool" id="next" type="button" aria-label="Next chapter"><span class="wide">Next&nbsp;</span>›</button></div>
   </footer>
 </div>
 
 <div class="display" id="display" popover>
-  <div class="setting">
+  <div class="setting text-only">
     <span class="setting-name" id="size-label">Text size</span>
     <div class="stepper" role="group" aria-labelledby="size-label">
       <button id="smaller" type="button" aria-label="Smaller text"><span style="font-size:.85rem">A</span></button>
@@ -537,12 +728,37 @@
       <label class="swatch" data-theme="night"><input type="radio" name="theme" value="night"><span class="aa" aria-hidden="true">Aa</span>Night</label>
     </div>
   </fieldset>
-  <fieldset class="setting">
+  <fieldset class="setting text-only">
     <legend class="setting-name">Font</legend>
     <div class="segmented">
       <label><input type="radio" name="font" value="book">Original</label>
       <label class="serif"><input type="radio" name="font" value="serif">Serif</label>
       <label><input type="radio" name="font" value="sans">Sans</label>
+    </div>
+  </fieldset>
+  <fieldset class="setting text-only">
+    <legend class="setting-name">Line spacing</legend>
+    <div class="segmented four">
+      <label><input type="radio" name="spacing" value="book">Original</label>
+      <label><input type="radio" name="spacing" value="tight">Tight</label>
+      <label><input type="radio" name="spacing" value="open">Open</label>
+      <label><input type="radio" name="spacing" value="loose">Loose</label>
+    </div>
+  </fieldset>
+  <fieldset class="setting text-only">
+    <legend class="setting-name">Margins</legend>
+    <div class="segmented">
+      <label><input type="radio" name="margins" value="narrow">Narrow</label>
+      <label><input type="radio" name="margins" value="normal">Normal</label>
+      <label><input type="radio" name="margins" value="wide">Wide</label>
+    </div>
+  </fieldset>
+  <fieldset class="setting text-only">
+    <legend class="setting-name">Text alignment</legend>
+    <div class="segmented">
+      <label><input type="radio" name="align" value="book">Original</label>
+      <label><input type="radio" name="align" value="left">Left</label>
+      <label><input type="radio" name="align" value="justify">Justified</label>
     </div>
   </fieldset>
   <fieldset class="setting">
@@ -560,6 +776,16 @@
   <p class="voices-note" id="languages-note"></p>
   <input class="languages-search" id="languages-search" type="search" placeholder="Search languages" aria-label="Search languages" autocomplete="off" spellcheck="false">
   <div id="language-list"></div>
+</div>
+
+<div class="voices sleep-menu" id="sleep-menu" popover role="radiogroup" aria-labelledby="sleep-title">
+  <h2 id="sleep-title">Sleep timer</h2>
+  <button type="button" role="radio" data-sleep="">Off</button>
+  <button type="button" role="radio" data-sleep="15">15 minutes</button>
+  <button type="button" role="radio" data-sleep="30">30 minutes</button>
+  <button type="button" role="radio" data-sleep="45">45 minutes</button>
+  <button type="button" role="radio" data-sleep="60">1 hour</button>
+  <button type="button" role="radio" data-sleep="chapter">End of the chapter</button>
 </div>
 
 <div class="voices" id="voices" popover aria-labelledby="voices-title">
@@ -946,6 +1172,8 @@ class Book {
       this.markChapters(out, path);
     }
 
+    out.documentElement.dataset.path = path;
+
     // One marks where the text ends, to count its pages; the other makes room to scroll to the last page.
     const end = out.createElement('div'), pad = out.createElement('div');
     end.id = 'reader-end';
@@ -1156,7 +1384,7 @@ class PdfBook {
     for (let n = first; n <= last; n++) {
       pages += `<div class="reader-pdf-page" id="page-${n}"><div class="reader-pdf-sheet" style="--ratio: ${this.ratios.get(n) || this.ratio}"></div></div>`;
     }
-    return `<!DOCTYPE html>\n<html><head><style id="reader-style">${readerCss()}</style><style>${PDF_CSS}</style></head>`
+    return `<!DOCTYPE html>\n<html data-path="${path}"><head><style id="reader-style">${readerCss()}</style><style>${PDF_CSS}</style></head>`
       + `<body>${pages}<div id="reader-end"></div><div id="reader-pad"></div></body></html>`;
   }
 
@@ -1174,6 +1402,7 @@ class PdfBook {
       sheet.style.setProperty('--ratio', this.ratios.get(n));
       sheet.innerHTML = `<img src="${image.url}" alt=""><div class="reader-pdf-text">${this.texts.get(n) || ''}</div>`;
     }
+    if (only) paintMarks(view);
   }
 
   // Called whenever the pages on screen change: those are drawn first, then the next two screens,
@@ -1269,6 +1498,22 @@ class PdfBook {
     return html;
   }
 
+  // A page's text as its text layer has it, for searching: [text, whether a line starts here].
+  async pageText(n) {
+    const page = await this.pdf.getPage(n);
+    const content = await page.getTextContent();
+    const pieces = [];
+    let starts = true;
+    for (const item of content.items) {
+      if (item.str?.trim()) {
+        if (Math.hypot(item.transform[2], item.transform[3]) > 0) { pieces.push([item.str, starts]); starts = false; }
+      } else if (item.str) { pieces.push([' ', starts]); starts = false; }
+      if (item.hasEOL) starts = true;
+    }
+    if (!this.images.has(n)) page.cleanup();
+    return pieces;
+  }
+
   // Keep only the pages drawn nearest to the ones on screen.
   forget() {
     if (this.images.size <= PDF_KEEP_DRAWN) return;
@@ -1320,6 +1565,7 @@ const BASE_CSS = `body { font-family: ${SERIF}; line-height: 1.6; }`;
 const settings = (() => {
   const defaults = {
     theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'light', size: 100, font: 'book', pages: 'two',
+    spacing: 'book', margins: 'normal', align: 'book',
   };
   try { return { ...defaults, ...JSON.parse(localStorage.getItem('reader:settings')) }; } catch { return defaults; }
 })();
@@ -1334,9 +1580,11 @@ function measureLayout() {
   const height = frame.clientHeight;
   const base = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const columns = settings.pages === 'two' && width >= 700 && width > height ? 2 : 1;
-  // Lines are kept to about 38rem of text; anything wider becomes margin.
-  const measure = 38 * base * settings.size / 100;
-  const margin = Math.round(Math.max(base * (columns === 2 ? 2.5 : 1.5), (width / columns - measure) / 2));
+  // Lines are kept to about 38rem of text; anything wider becomes margin. Narrow margins let
+  // them run longer, and wide ones keep them shorter.
+  const { least, line } = { narrow: { least: [.8, 1.4], line: 50 }, wide: { least: [2.4, 4], line: 31 } }[settings.margins] || { least: [1.5, 2.5], line: 38 };
+  const measure = line * base * settings.size / 100;
+  const margin = Math.round(Math.max(base * least[columns - 1], (width / columns - measure) / 2));
   return { width, height, columns, margin };
 }
 
@@ -1345,6 +1593,8 @@ function readerCss() {
   const v = name => css.getPropertyValue(name).trim();
   const family = { serif: SERIF, sans: SANS }[settings.font];
   const { width, columns, margin } = layout;
+  const spacing = { tight: 1.35, open: 1.75, loose: 2.1 }[settings.spacing];
+  const tint = settings.theme === 'night' ? .34 : .4;
   return `
     :root { color-scheme: ${settings.theme === 'night' ? 'dark' : 'light'}; }
     html {
@@ -1363,6 +1613,9 @@ function readerCss() {
     html[dir="rtl"] body, body[dir="rtl"] { direction: ltr !important; }
     html[dir="rtl"] body > *, body[dir="rtl"] > * { direction: rtl; }
     ${family ? 'body :not(pre, code, kbd, samp, tt, pre *) { font-family: inherit !important; }' : ''}
+    ${spacing ? `body { line-height: ${spacing} !important; }
+    body :not(h1, h2, h3, h4, h5, h6, h1 *, h2 *, h3 *, h4 *, h5 *, h6 *, pre, pre *, sup, sub, .reader-pdf-text, .reader-pdf-text *) { line-height: inherit !important; }` : ''}
+    ${settings.align !== 'book' ? `.reader-flow { text-align: ${settings.align} !important; ${settings.align === 'justify' ? '-webkit-hyphens: auto !important; hyphens: auto !important;' : ''} }` : ''}
     /* Fits on a page, with room left for the line and paragraph around it. */
     img, svg, video, canvas { max-width: 100% !important; max-height: calc(100vh - 5.5rem - 2em) !important; }
     img, video { height: auto; }
@@ -1376,6 +1629,13 @@ function readerCss() {
       ? `body :not(a, a *) { color: inherit !important; background-color: transparent !important; border-color: ${v('--rule')} !important; }`
       : ''}
     ::selection { background: color-mix(in srgb, ${v('--accent')} 30%, transparent); }
+    /* Your highlights (those with a note are underlined too), and a search result gone to. */
+    ::highlight(reader-yellow) { background-color: rgb(250 204 21 / ${tint}); }
+    ::highlight(reader-green) { background-color: rgb(74 190 90 / ${tint - .06}); }
+    ::highlight(reader-blue) { background-color: rgb(72 150 240 / ${tint - .08}); }
+    ::highlight(reader-pink) { background-color: rgb(240 90 150 / ${tint - .1}); }
+    ::highlight(reader-noted) { text-decoration: underline 2px ${v('--accent')}; }
+    ::highlight(reader-found) { background-color: color-mix(in srgb, ${v('--accent')} 40%, transparent); }
     /* Reading aloud: the sentence being read, and the word being said. */
     ::highlight(reader-sentence) { background-color: color-mix(in srgb, ${v('--accent')} 11%, transparent); }
     ::highlight(reader-word) { background-color: color-mix(in srgb, ${v('--accent')} 34%, transparent); }
@@ -1404,19 +1664,40 @@ class View {
     await this.doc.fonts?.ready; // where the pages break depends on the fonts
     this.html = html;
     this.restyle();
-    if (this.frame.id !== 'measure-page') book?.decorate?.(this); // a PDF's pages drawn so far
+    if (this.frame.id !== 'measure-page') {
+      book?.decorate?.(this); // a PDF's pages drawn so far
+      paintMarks(this);
+    }
   }
 
   // Apply the reader's styles, count the pages and make room to scroll to the last of them.
   restyle() {
     const doc = this.doc, style = doc?.getElementById('reader-style');
     if (!style || !layout.width) return;
+    if (settings.align !== 'book') this.findFlow();
     style.textContent = readerCss();
     const end = doc.getElementById('reader-end'), pad = doc.getElementById('reader-pad');
     if (!end || !pad) return;
     const x = end.getBoundingClientRect().left + doc.scrollingElement.scrollLeft;
     this.pages = Math.max(1, Math.floor(x / (layout.width / layout.columns)) + 1);
     pad.style.left = Math.ceil(this.pages / layout.columns) * layout.width - 1 + 'px';
+  }
+
+  // Mark the running text, so its alignment can be changed: not lines the book centres or sets
+  // to the right, like its headings and dates.
+  findFlow() {
+    const doc = this.doc;
+    if (doc.documentElement.dataset.flow || book instanceof PdfBook) return;
+    doc.documentElement.dataset.flow = 'found';
+    const running = [...doc.querySelectorAll('p, li, blockquote, dd, div')].filter(el => /^(start|left|justify|-webkit-auto)$/.test(doc.defaultView.getComputedStyle(el).textAlign));
+    for (const el of running) el.classList.add('reader-flow');
+    doc.documentElement.lang = bookLanguage(); // words are hyphenated by the language's rules
+  }
+
+  // The page a range of text starts on.
+  pageAt(range) {
+    const rect = range?.getClientRects()[0];
+    return rect ? Math.floor((rect.left + this.doc.scrollingElement.scrollLeft + 1) / (layout.width / layout.columns)) : null;
   }
 
   // Bring the screenful that starts with `page` into view.
@@ -1426,11 +1707,11 @@ class View {
     se.scrollLeft = page / layout.columns * layout.width;
   }
 
+  anchor(hash) { return this.doc.getElementById(hash) || this.doc.getElementsByName(hash)[0]; }
+
   pageOf(hash) {
-    const doc = this.doc;
-    const target = doc.getElementById(hash) || doc.getElementsByName(hash)[0];
-    const rect = target?.getClientRects()[0];
-    return rect ? Math.floor((rect.left + doc.scrollingElement.scrollLeft) / (layout.width / layout.columns)) : null;
+    const rect = this.anchor(hash)?.getClientRects()[0];
+    return rect ? Math.floor((rect.left + this.doc.scrollingElement.scrollLeft) / (layout.width / layout.columns)) : null;
   }
 }
 
@@ -1439,9 +1720,7 @@ function applySettings() {
   els.sizeValue.textContent = settings.size + '%';
   els.smaller.disabled = settings.size <= MIN_SIZE;
   els.larger.disabled = settings.size >= MAX_SIZE;
-  for (const input of document.querySelectorAll('input[name="theme"], input[name="font"], input[name="pages"]')) {
-    input.checked = input.value === settings[input.name];
-  }
+  for (const input of els.settingInputs) input.checked = input.value === settings[input.name];
   relayout(true);
   // In the phone apps, the clock and battery icons above the page suit its colour.
   window.Capacitor?.nativePromise?.('SystemBars', 'setStyle', { style: settings.theme === 'night' ? 'DARK' : 'LIGHT' })?.catch(() => {});
@@ -1453,6 +1732,9 @@ function relayout(force = false) {
   const next = measureLayout();
   if (!next.width) return; // the reader isn't on screen
   if (!force && ['width', 'height', 'columns', 'margin'].every(k => next[k] === layout[k])) return;
+  // The phone's keyboard makes the window shorter while you type a note or a search; the page
+  // keeps its layout behind it.
+  if (!force && next.width === layout.width && document.activeElement?.matches('textarea, input[type="search"]')) return;
   hideDefinition();
   const fraction = pageFraction();
   layout = next;
@@ -1462,10 +1744,27 @@ function relayout(force = false) {
   for (const view of views) view.restyle();
   repaginate();
   if (!book || !currentPath) return;
-  currentPage = snap(Math.round(fraction * (main.pages - 1)), main.pages);
+  currentPage = landing(main, { at: held?.path === currentPath ? held.at : null, fraction });
   main.show(currentPage);
   updateChrome();
   savePosition();
+  pagesShown(false);
+}
+
+// The first words on the page you're on, found once you've settled on it. When the text size or
+// the window changes, or the book is opened again in another layout, the page with them is shown.
+let held = null, holdTimer = 0; // { path, at }
+
+function holdPlace() {
+  held = null;
+  clearTimeout(holdTimer);
+  holdTimer = setTimeout(() => {
+    if (!book || !currentPath || els.reader.hidden || book instanceof PdfBook) return;
+    const at = firstOnScreen();
+    if (!at.text) return;
+    held = { path: currentPath, at };
+    savePosition();
+  }, 400);
 }
 
 /* =====================================================================
@@ -1478,11 +1777,21 @@ const els = {
   welcomeError: $('welcome-error'), choose: $('choose'), fileInput: $('file-input'),
   openFile: $('open-file'), backBtn: $('back-btn'), scanStatus: $('scan-status'), scanAsk: $('scan-ask'),
   scanAllow: $('scan-allow'), scanCancel: $('scan-cancel'), homeTools: $('home-tools'), search: $('search'), shelves: $('shelves'),
+  homeTabs: [...document.querySelectorAll('.home-nav button')], freeFirst: $('free-first'), where: $('where'),
+  wordsPanel: $('words-panel'), freePanel: $('free-panel'), statsPanel: $('stats-panel'),
   reader: $('reader'), bookTitle: $('book-title'), bookAuthor: $('book-author'),
-  tocBtn: $('toc-btn'), toc: $('toc'), tocList: $('toc-list'), scrim: $('scrim'),
+  tocBtn: $('toc-btn'), toc: $('toc'), tocList: $('toc-list'), scrim: $('scrim'), timeLeft: $('time-left'),
+  drawerTabs: [...document.querySelectorAll('.drawer-tabs button')], ribbon: $('ribbon'),
+  bookmarkBtn: $('bookmark-btn'), bookmarkIcon: $('bookmark-icon'), findBtn: $('find-btn'),
+  notesCount: $('notes-count'), notesExport: $('notes-export'), notesList: $('notes-list'),
+  findInput: $('find-input'), findStatus: $('find-status'), findList: $('find-list'),
+  markTools: $('mark-tools'), markDots: [...document.querySelectorAll('.mark-dot')], markNoteBtn: $('mark-note-btn'), markNote: $('mark-note'),
+  copyBtn: $('copy-btn'), markDelete: $('mark-delete'), saveWord: $('save-word'), hearWord: $('hear-word'), hearTranslation: $('hear-translation'),
+  settingInputs: [...document.querySelectorAll('#display input[type="radio"]')],
   libraryBtn: $('library-btn'), listenBtn: $('listen-btn'),
   player: $('player'), sayStatus: $('say-status'), sayBack: $('say-back'), sayPlay: $('say-play'), sayIcon: $('say-icon'),
   sayNext: $('say-next'), saySpeed: $('say-speed'), sayVoice: $('say-voice'), sayClose: $('say-close'),
+  saySleep: $('say-sleep'), saySleepLeft: $('say-sleep-left'), sleepMenu: $('sleep-menu'), sleepOptions: [...document.querySelectorAll('#sleep-menu button')],
   voices: $('voices'), voicesNote: $('voices-note'), voiceList: $('voice-list'),
   prev: $('prev'), next: $('next'), chapterName: $('chapter-name'), pageNo: $('page-no'), percent: $('percent'),
   progressFill: $('progress-fill'),
@@ -1507,7 +1816,12 @@ let renderSeq = 0;
 let busy = false;
 let tocOpen = false;
 
-const animated = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
+// The Android app's own code (ReaderPlugin.java): the lock screen's controls, the system's voices
+// and sharing, which Android's web view doesn't have.
+const androidApp = window.Capacitor?.isNativePlatform?.() && window.Capacitor.getPlatform() === 'android' && window.Capacitor.isPluginAvailable?.('Reader')
+  ? (method, options = {}) => window.Capacitor.nativePromise('Reader', method, options) : null;
+
+const animated = () => !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let toastTimer;
 function toast(message) {
@@ -1535,6 +1849,7 @@ async function openFile(file, kept = null, source = null) {
   else setWelcome('busy', name);
   try {
     const next = await openBook(file);
+    countTime();
     closePlayer();
     if (book) book.destroy();
     book = next;
@@ -1560,11 +1875,13 @@ function showWelcome() {
   els.reader.hidden = true;
   els.welcome.hidden = false;
   setWelcome('idle');
-  renderLibrary();
+  renderHome();
 }
 
 async function startReading() {
   renderSeq++; // drop any page turn still under way in the previous book
+  onScreen = null;
+  lastCount = Date.now();
   currentPath = null;
   currentIndex = 0;
   currentPage = 0;
@@ -1578,6 +1895,13 @@ async function startReading() {
   els.bookAuthor.textContent = book.authors.join(', ');
   els.tocList.replaceChildren(book.toc.length ? renderToc(book.toc) : Object.assign(document.createElement('p'), { className: 'toc-none', textContent: 'This book has no contents.' }));
   setToc(false);
+  findRun++;
+  els.findInput.value = findQuery = '';
+  els.findList.replaceChildren();
+  els.findStatus.textContent = '';
+  found = null;
+  loadMarks();
+  for (const el of document.querySelectorAll('.text-only')) el.hidden = book instanceof PdfBook;
 
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(book.storageKey)); } catch {}
@@ -1609,16 +1933,17 @@ function renderToc(entries) {
   return ol;
 }
 
-function setToc(open) {
+function setToc(open, panel = drawerPanel) {
   tocOpen = open;
-  if (open) hideDefinition();
+  if (open) { hideDefinition(); openPanel(panel); }
   els.toc.classList.toggle('open', open);
   els.scrim.classList.toggle('show', open);
   els.tocBtn.setAttribute('aria-expanded', String(open));
-  if (open) {
-    const current = els.toc.querySelector('button[aria-current]') || els.toc.querySelector('button');
-    current?.focus();
-  }
+  if (open && panel === 'find') els.findInput.focus();
+  else if (open) {
+    const list = $('panel-' + panel);
+    (list.querySelector('button[aria-current]') || els.drawerTabs.find(tab => tab.dataset.panel === panel)).focus();
+  } else if (els.toc.contains(document.activeElement)) document.activeElement.blur(); // puts the keyboard away
 }
 
 /* ---------- Turning pages ---------- */
@@ -1631,6 +1956,7 @@ let pendingTurns = 0;
 function queueTurn(task) {
   hideDefinition(true);
   finishFlip();
+  if (found) { found = null; for (const view of views) paintMarks(view); }
   pendingTurns++;
   return turns = turns.then(task).catch(err => console.error(err)).finally(() => { pendingTurns--; });
 }
@@ -1665,9 +1991,9 @@ function snap(p, n) {
   return Math.max(0, Math.min(last, p - p % layout.columns));
 }
 
-// Where a move lands: at an anchor, at the end, on a remembered page or part of the way through.
-function landing(view, { hash = '', atEnd = false, page = null, pages = 0, fraction = 0 } = {}) {
-  let p = hash ? view.pageOf(hash) : null;
+// Where a move lands: at an anchor, at a place in the text, at the end, on a remembered page or part of the way through.
+function landing(view, { hash = '', at = null, atEnd = false, page = null, pages = 0, fraction = 0 } = {}) {
+  let p = hash ? view.pageOf(hash) : at ? view.pageAt(rangeOf(view.doc, at)) : null;
   if (p == null) p = atEnd ? view.pages - 1 : page != null && pages === view.pages ? page : Math.round(fraction * (view.pages - 1));
   return snap(p, view.pages);
 }
@@ -1676,6 +2002,7 @@ async function render(path, options = {}) {
   if (!book) return;
   if (!book.zip.has(path)) { toast('That link points to a page that isn’t in this book.'); return; }
   const seq = ++renderSeq;
+  const from = { path: currentPath, index: currentIndex, page: currentPage, pages: main.pages };
   const newChapter = path !== currentPath;
   let html = main.html;
   if (newChapter) {
@@ -1705,7 +2032,11 @@ async function render(path, options = {}) {
   currentPage = landing(main, options);
   main.show(currentPage);
   updateChrome();
+  holdPlace();
   savePosition();
+  active();
+  pagesShown(!!from.path && (newChapter ? currentIndex === from.index + 1 && currentPage === 0 && from.page + layout.columns >= from.pages
+    : currentPage === from.page + layout.columns));
   pageTurnedByYou(); // reading aloud follows
   if (animate) {
     back.show(currentPage);
@@ -1806,12 +2137,29 @@ function entryPage(entry) {
   return paging?.starts.get(entry) ?? null;
 }
 
-// The contents entries in reading order, and which of them you're in: the last to start on or
-// before the pages on screen. With `dir`, the chapter before or after that one instead.
+// The contents entries in reading order, each with its file and the page in it.
+const chapterMarks = () => book.chapters.map(entry => ({ entry, i: book.spineIndex.get(entry.path), p: entryPage(entry) }))
+  .sort((a, b) => a.i - b.i || (a.p ?? 0) - (b.p ?? 0));
+
+// The chapter a page of one of the files is in: the last to start on it or before it.
+const chapterAt = (index, page) => chapterMarks().findLast(m => m.i < index || (m.i === index && m.p <= page))?.entry || null;
+
+// The chapter some text in the open file is in. A page can have the end of one and the start of
+// the next, so this goes by where the chapters' own headings are.
+function chapterOfText(range) {
+  if (!range) return null;
+  return chapterMarks().findLast(({ entry, i }) => {
+    if (i !== currentIndex) return i < currentIndex;
+    const heading = entry.hash && main.anchor(entry.hash);
+    return !heading || range.comparePoint(heading, 0) <= 0;
+  })?.entry || null;
+}
+
+// The chapter you're in: the last to start on or before the pages on screen. With `dir`, the
+// chapter before or after that one instead.
 function chapterAround(dir = 0) {
   if (!book || !currentPath) return null;
-  const marks = book.chapters.map(entry => ({ entry, i: book.spineIndex.get(entry.path), p: entryPage(entry) }))
-    .sort((a, b) => a.i - b.i || (a.p ?? 0) - (b.p ?? 0));
+  const marks = chapterMarks();
   const end = currentPage + layout.columns - 1; // the last page on screen
   const k = marks.findLastIndex(m => m.i < currentIndex || (m.i === currentIndex && m.p <= end));
   if (dir > 0) return marks[k + 1]?.entry || null;
@@ -1840,13 +2188,234 @@ function updateChrome() {
   els.progressFill.style.transform = `scaleX(${overall})`;
   els.percent.textContent = Math.round(overall * 100) + '%';
   els.percent.title = `${Math.round(overall * 100)}% through the book`;
+  updateBookmark();
+  updateTimeLeft();
   book.visible?.(currentIndex, currentPage); // a PDF draws the pages on screen
 }
 
 function savePosition() {
   if (!book || !currentPath) return;
-  const position = { path: currentPath, page: currentPage, pages: main.pages, fraction: pageFraction(), progress: bookProgress() };
+  const position = { path: currentPath, page: currentPage, pages: main.pages, fraction: pageFraction(), at: held?.path === currentPath ? held.at : null, progress: bookProgress() };
   try { localStorage.setItem(book.storageKey, JSON.stringify(position)); } catch {}
+}
+
+/* ---------- Reading time ---------- */
+
+// Time counts while a book is on screen and you've done something in the last few minutes, or
+// while it's being read aloud. How fast you read is learned from the pages you turn, and gives
+// the time left in the chapter and the book. All of it stays in this browser.
+const IDLE_AFTER = 5 * 60000;
+const USUAL_PACE = 1200, SPOKEN_PACE = 930; // characters a minute: about 210 and 165 words
+const stats = (() => {
+  const empty = { days: {}, books: {}, pace: { chars: 0, ms: 0 } };
+  try { return { ...empty, ...JSON.parse(localStorage.getItem('reader:stats')) }; } catch { return empty; }
+})();
+const saveStats = () => { try { localStorage.setItem('reader:stats', JSON.stringify(stats)); } catch {} };
+const dayKey = (when = Date.now()) => { const d = new Date(when), two = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
+const today = () => stats.days[dayKey()] ??= { ms: 0, pages: 0 };
+let lastActive = Date.now(), lastCount = Date.now();
+let onScreen = null; // the pages on screen: { since, chars, pages }, to learn your pace from
+
+const active = () => { lastActive = Date.now(); };
+
+function countTime(leaving = false) {
+  const now = Date.now(), elapsed = Math.max(0, Math.min(now - lastCount, 90000));
+  lastCount = now;
+  if (!book || els.reader.hidden || !elapsed) return;
+  const listening = say.playing && !!say.unit;
+  if (!listening && ((document.hidden && !leaving) || now - lastActive > IDLE_AFTER)) return;
+  today().ms += elapsed;
+  const record = stats.books[book.key] ??= { title: book.title, ms: 0, pages: 0 };
+  record.title = book.title;
+  record.ms += elapsed;
+  record.last = now;
+  if (!record.finished && bookPages() && bookProgress() > 0.995) record.finished = now;
+  saveStats();
+}
+
+// How much text there is in one of the book's files, in characters: counted when the book is
+// measured, and guessed from the file's size until then. A PDF's is the average of its pages seen.
+function charsIn(index) {
+  if (book instanceof PdfBook) {
+    const seen = [...book.texts.values()].map(html => html.replace(/<[^>]*>/g, '').length);
+    return book.sizes[index] * (seen.length ? Math.max(200, seen.reduce((a, b) => a + b, 0) / seen.length) : 1500);
+  }
+  if (index === currentIndex && main.doc?.body) return textIn(main.doc.body).text.length;
+  return paging?.chars[index] ?? book.sizes[index] * 0.6;
+}
+
+// Called when the pages on screen change: `onward` when they're the next ones.
+function pagesShown(onward) {
+  const now = Date.now();
+  if (onward && onScreen) {
+    const ms = now - onScreen.since;
+    if (ms >= 3000) { // not just leafing through
+      today().pages += onScreen.pages;
+      const record = stats.books[book.key] ??= { title: book.title, ms: 0, pages: 0 };
+      record.pages += onScreen.pages;
+      const perMinute = onScreen.chars / ms * 60000;
+      if (!say.playing && perMinute > 200 && perMinute < 5000) {
+        stats.pace = { chars: stats.pace.chars * 0.97 + onScreen.chars, ms: stats.pace.ms * 0.97 + ms };
+      }
+      saveStats();
+    }
+  }
+  const pages = Math.min(layout.columns, main.pages - currentPage);
+  onScreen = { since: now, chars: charsIn(currentIndex) / main.pages * pages, pages };
+}
+
+const pace = () => (say.playing ? SPOKEN_PACE * speech.speed : stats.pace.ms > 120000 ? stats.pace.chars / stats.pace.ms * 60000 : USUAL_PACE);
+
+// The time left to read, in milliseconds: { chapter, book }.
+function timeLeft() {
+  const total = book.spine.length, perPage = charsIn(currentIndex) / main.pages;
+  const between = (from, to) => { let n = 0; for (let i = from; i < to; i++) n += charsIn(i); return n; };
+  const rest = perPage * (main.pages - currentPage);
+  const inBook = rest + between(currentIndex + 1, total);
+  const end = currentPage + layout.columns - 1;
+  const next = chapterMarks().find(m => m.i > currentIndex || (m.i === currentIndex && m.p > end));
+  const inChapter = !next ? inBook : next.i === currentIndex ? perPage * (next.p - currentPage)
+    : rest + between(currentIndex + 1, next.i) + (next.p ? charsIn(next.i) * next.p / (paging?.pages[next.i] || 1) : 0);
+  const ms = chars => chars / pace() * 60000;
+  return { chapter: ms(inChapter), book: ms(inBook), chapters: book.chapters.length > 1 };
+}
+
+function spellTime(ms, short = false) {
+  const minutes = Math.round(ms / 60000), hours = Math.floor(minutes / 60);
+  if (minutes < 1) return short ? '0 min' : 'less than a minute';
+  if (!hours) return `${minutes} min`;
+  return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
+}
+
+// Press the page numbers at the bottom to see the time left in the chapter instead, then in the book.
+let whereShows = 'pages';
+try { whereShows = localStorage.getItem('reader:where') || 'pages'; } catch {}
+
+function updateTimeLeft() {
+  if (!book || !currentPath || !main.pages) return;
+  const left = timeLeft();
+  if (tocOpen) els.timeLeft.textContent = [left.chapters && `${spellTime(left.chapter)} left in the chapter`, `${spellTime(left.book)} left in the book`].filter(Boolean).join(' · ');
+  if (whereShows === 'chapter' && left.chapters) els.pageNo.textContent = `${spellTime(left.chapter)} left in chapter`;
+  else if (whereShows !== 'pages') els.pageNo.textContent = `${spellTime(left.book)} left in book`;
+}
+
+function nextWhere() {
+  const order = book.chapters.length > 1 ? ['pages', 'chapter', 'book'] : ['pages', 'book'];
+  whereShows = order[(order.indexOf(whereShows) + 1) % order.length];
+  try { localStorage.setItem('reader:where', whereShows); } catch {}
+  updateChrome();
+}
+
+/* --- The Reading stats page --- */
+
+// Days in a row with a minute or more of reading, up to today (or yesterday, if there's still
+// today to read in).
+function streak() {
+  const day = new Date();
+  const read = () => (stats.days[dayKey(day)]?.ms || 0) >= 60000;
+  let n = 0;
+  if (!read()) day.setDate(day.getDate() - 1);
+  while (read()) { n++; day.setDate(day.getDate() - 1); }
+  return n;
+}
+
+function lastDays(n) {
+  return Array.from({ length: n }, (_, i) => {
+    const date = new Date();
+    date.setDate(date.getDate() - (n - 1 - i));
+    return { date, ms: 0, pages: 0, ...stats.days[dayKey(date)] };
+  });
+}
+
+function renderStats() {
+  countTime();
+  const panel = els.statsPanel, days = Object.values(stats.days), total = days.reduce((n, d) => n + d.ms, 0);
+  if (total < 60000) {
+    panel.replaceChildren(emptyNote('No reading time yet', 'Read for a minute or two, and this page shows how long you’ve read each day, your streak of days in a row, and the time you’ve spent on each book.'));
+    return;
+  }
+  const week = lastDays(7).reduce((n, d) => n + d.ms, 0), run = streak(), pages = days.reduce((n, d) => n + (d.pages || 0), 0);
+  const finished = Object.values(stats.books).filter(b => b.finished).length;
+  const tile = (value, label, more) => {
+    const div = document.createElement('div');
+    div.className = 'stat';
+    div.append(span('stat-label', label), span('stat-value', value), ...(more ? [span('stat-more', more)] : []));
+    return div;
+  };
+  const tiles = document.createElement('div');
+  tiles.className = 'stats';
+  const read = today();
+  tiles.append(
+    tile(spellTime(read.ms, true), 'Today', read.pages ? `${read.pages} page${read.pages === 1 ? '' : 's'}` : ''),
+    tile(`${run} day${run === 1 ? '' : 's'}`, 'Streak', run && (stats.days[dayKey()]?.ms || 0) < 60000 ? 'Read today to keep it' : ''),
+    tile(spellTime(week, true), 'Last 7 days', `${spellTime(week / 7, true)} a day`),
+    tile(spellTime(total, true), 'In all', [pages && `${pages.toLocaleString()} pages`, finished && `${finished} book${finished === 1 ? '' : 's'} finished`].filter(Boolean).join(', ')),
+  );
+  const parts = [tiles, daysChart(lastDays(14))];
+  const list = Object.entries(stats.books).filter(([, b]) => b.ms >= 60000).sort((a, b) => (b[1].last || 0) - (a[1].last || 0)).slice(0, 12);
+  if (list.length) {
+    const ul = document.createElement('ul');
+    ul.className = 'stat-books';
+    for (const [key, b] of list) {
+      const li = document.createElement('li'), progress = positionOf(key)?.progress || 0;
+      const open = book?.key === key && currentPath ? `, ${spellTime(timeLeft().book)} left` : '';
+      li.append(span('stat-book', b.title), span('stat-more', `${spellTime(b.ms)} · ${b.finished ? 'finished' : `${Math.round(progress * 100)}% read${open}`}`));
+      ul.append(li);
+    }
+    parts.push(Object.assign(document.createElement('h2'), { className: 'stats-title', textContent: 'By book' }), ul);
+  }
+  panel.replaceChildren(...parts);
+}
+
+// Minutes read each day, as columns, with each day's figures shown when it's pointed at or
+// focused, and in a table for screen readers.
+function daysChart(days) {
+  const most = Math.max(...days.map(d => d.ms)) / 60000;
+  const top = [10, 20, 30, 60, 90, 120, 180, 240, 360, 480, 720, 1440].find(n => n >= most) || 1440;
+  const figure = document.createElement('figure');
+  figure.className = 'days';
+  const caption = Object.assign(document.createElement('figcaption'), { textContent: 'Minutes read each day, last two weeks' });
+  const plot = document.createElement('div');
+  plot.className = 'days-plot';
+  plot.setAttribute('aria-hidden', 'true');
+  for (const [at, label] of [[1, top], [.5, top / 2], [0, 0]]) {
+    const line = span('days-line', span('', String(label)));
+    line.style.bottom = `${at * 100}%`;
+    plot.append(line);
+  }
+  const tip = span('days-tip');
+  tip.hidden = true;
+  const table = document.createElement('table'), hidden = document.createElement('div');
+  hidden.className = 'sr-only';
+  hidden.append(table);
+  table.innerHTML = '<caption>Minutes read each day</caption><tr><th>Day</th><th>Time</th><th>Pages</th></tr>';
+  const axis = document.createElement('div');
+  axis.className = 'days-axis';
+  axis.setAttribute('aria-hidden', 'true');
+  days.forEach((d, i) => {
+    const name = d.date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+    const slot = span('days-slot'), bar = span('days-bar');
+    bar.style.height = d.ms ? `max(2px, ${Math.min(100, d.ms / 60000 / top * 100)}%)` : '0';
+    slot.append(bar);
+    const show = () => {
+      tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: d.ms ? spellTime(d.ms) : 'No reading' }), ` ${name}${d.pages ? `, ${d.pages} pages` : ''}`);
+      tip.hidden = false;
+      tip.style.left = `clamp(0%, ${(i + .5) / days.length * 100}%, 100%)`;
+      tip.style.transform = `translateX(-${i / (days.length - 1) * 100}%)`;
+    };
+    slot.addEventListener('pointerenter', show);
+    slot.addEventListener('pointerdown', show);
+    slot.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') tip.hidden = true; });
+    plot.append(slot);
+    axis.append(span(i === days.length - 1 ? 'now' : '', d.date.toLocaleDateString(undefined, { weekday: 'narrow' })));
+    const row = table.insertRow();
+    row.insertCell().textContent = name;
+    row.insertCell().textContent = spellTime(d.ms, true);
+    row.insertCell().textContent = d.pages || 0;
+  });
+  plot.append(tip);
+  figure.append(caption, plot, axis, hidden);
+  return figure;
 }
 
 /* ---------- Measuring the whole book ---------- */
@@ -1855,11 +2424,11 @@ function savePosition() {
 // laid out, out of sight, at the current page size. That happens between page turns, and again
 // whenever the size of the pages changes.
 const measure = new View($('measure-page'));
-let paging = null; // { pages: [pages in each file], starts: Map(contents entry -> page in its file) }
+let paging = null; // { pages: [pages in each file], chars: [characters in each], starts: Map(contents entry -> page in its file) }
 let pagingKey = '', pagingRun = 0, pagingTimer = 0;
 
 function repaginate(force = false) {
-  const key = JSON.stringify([layout, settings.size, settings.font]);
+  const key = JSON.stringify([layout, settings.size, settings.font, settings.spacing, settings.align]);
   if (!force && key === pagingKey) return;
   pagingKey = key;
   pagingRun++;
@@ -1871,7 +2440,7 @@ function repaginate(force = false) {
 async function paginate() {
   const run = pagingRun, measuring = book;
   const idle = () => new Promise(resolve => window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 500 }) : setTimeout(resolve, 20));
-  const result = { pages: [], starts: new Map() };
+  const result = { pages: [], chars: [], starts: new Map() };
   for (const path of measuring.spine) {
     await turns;
     await idle();
@@ -1882,6 +2451,7 @@ async function paginate() {
     if (run !== pagingRun) return;
     if (els.reader.hidden) { pagingKey = ''; return; } // measured again when the reader comes back
     result.pages.push(html ? measure.pages : 1);
+    result.chars.push(html ? measure.doc.body.textContent.length : 0);
     for (const entry of measuring.chapters) {
       if (entry.path === path) result.starts.set(entry, html && entry.hash ? measure.pageOf(entry.hash) ?? 0 : 0);
     }
@@ -1902,6 +2472,7 @@ function onFrameScroll() {
   currentPage = snap(Math.round(se.scrollLeft / layout.width) * layout.columns, main.pages);
   main.show(currentPage);
   updateChrome();
+  holdPlace();
   savePosition();
 }
 
@@ -1922,6 +2493,8 @@ function onFrameClick(e) {
   if (e.button !== 0 || e.target.closest?.('summary, button, input, select, textarea, label, audio, video')) return;
   if (cardOpenAtPress) { cardOpenAtPress = false; hideDefinition(); return; }
   if (!frame.contentWindow.getSelection().isCollapsed) return;
+  const mark = markAt(e.clientX, e.clientY);
+  if (mark) { openMark(mark); return; }
   const edge = matchMedia('(pointer: coarse)').matches ? layout.width * 0.3 : layout.margin;
   if (e.clientX < edge) turnPage(-1);
   else if (e.clientX > layout.width - edge) turnPage(1);
@@ -1959,6 +2532,7 @@ function onTouchEnd(e) {
 
 function wireFrame() {
   const doc = frame.contentDocument;
+  for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) doc.addEventListener(type, active, { passive: true });
   doc.addEventListener('click', onFrameClick);
   doc.addEventListener('keydown', onKey);
   doc.addEventListener('wheel', onWheel, { passive: false });
@@ -1978,6 +2552,13 @@ function wireFrame() {
 const TURN_KEYS = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1, ArrowLeft: -1, ArrowUp: -1, PageUp: -1 };
 
 function onKey(e) {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f' && book && !els.reader.hidden) {
+    e.preventDefault(); // the browser's own search sees only the chapter that's open
+    setToc(true, 'find');
+    els.findInput.select();
+    return;
+  }
+  if (review && !els.welcome.hidden && (e.key === '1' || e.key === '2') && !e.ctrlKey && !e.metaKey && !e.altKey) { answerCard(e.key === '2'); return; }
   if (e.key === 'Escape' && book && els.reader.hidden && !e.target.closest?.('input')) { showReader(); return; }
   if (!book || els.reader.hidden || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   // Keys typed in a popover (a search box) are its own, and Escape closes an open one first.
@@ -1994,6 +2575,598 @@ function onKey(e) {
   e.preventDefault();
   if (e.repeat && pendingTurns) return; // holding a key turns one page per flip
   turnPage(dir);
+}
+
+/* ---------- Places in the text ---------- */
+
+// A highlight, a bookmark or a search result is a place in the text of one of the book's files:
+// how many characters from the start it begins and ends. That holds at any text size, font and
+// window. A PDF's text is counted page by page, `n` being the page. The words are kept too, to
+// find the place again should the file's text have moved.
+const textsIn = new WeakMap(); // element -> its text nodes, where each one starts, and all the text
+
+function textIn(root) {
+  let t = textsIn.get(root);
+  if (!t) {
+    t = { nodes: [], starts: [], text: '' };
+    const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const pieces = [];
+    let at = 0;
+    for (let node; (node = walker.nextNode());) {
+      if (/^(script|style|template)$/.test(node.parentNode.localName)) continue;
+      t.nodes.push(node);
+      t.starts.push(at);
+      pieces.push(node.data);
+      at += node.data.length;
+    }
+    t.text = pieces.join('');
+    textsIn.set(root, t);
+  }
+  return t;
+}
+
+// The text node a place falls in. A place between two nodes is the end of one and the start of the other.
+function nodeIndex(t, offset, end) {
+  let lo = 0, hi = t.nodes.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (end ? t.starts[mid] < offset : t.starts[mid] <= offset) lo = mid; else hi = mid - 1;
+  }
+  return lo;
+}
+
+// How far into the text a point in the page is, as a selection gives it.
+function offsetOf(root, container, offset) {
+  const t = textIn(root);
+  const i = container.nodeType === Node.TEXT_NODE ? t.nodes.indexOf(container) : -1;
+  if (i >= 0) return t.starts[i] + offset;
+  const point = root.ownerDocument.createRange();
+  point.setStart(container, offset);
+  const next = t.nodes.findIndex(node => point.comparePoint(node, 0) >= 0);
+  return next < 0 ? t.text.length : t.starts[next];
+}
+
+// What a place's characters are counted in: the file's text, or a PDF page's (once it's drawn).
+const rootOf = (doc, part) => (part.n ? doc.getElementById(`page-${part.n}`)?.querySelector('.reader-pdf-text') : doc.body) || null;
+
+function rangeOf(doc, part) {
+  const root = rootOf(doc, part), t = root && textIn(root);
+  if (!t?.nodes.length) return null;
+  let { start, end } = part;
+  if (part.text && t.text.slice(start, end) !== part.text) { // it has moved: the nearest place with these words
+    let best = -1;
+    for (let i = t.text.indexOf(part.text); i >= 0; i = t.text.indexOf(part.text, i + 1)) {
+      if (best < 0 || Math.abs(i - start) < Math.abs(best - start)) best = i;
+    }
+    if (best < 0) return null;
+    [start, end] = [best, best + part.text.length];
+  }
+  const range = doc.createRange(), a = nodeIndex(t, start, false), b = Math.max(a, nodeIndex(t, end, true));
+  range.setStart(t.nodes[a], Math.min(start - t.starts[a], t.nodes[a].data.length));
+  range.setEnd(t.nodes[b], Math.max(0, Math.min(end - t.starts[b], t.nodes[b].data.length)));
+  return range;
+}
+
+// A selection as places: one, or in a PDF one for each page it's on.
+function partsOf(range) {
+  const doc = range.startContainer.ownerDocument;
+  const roots = book instanceof PdfBook
+    ? [...doc.querySelectorAll('.reader-pdf-text')].filter(layer => range.intersectsNode(layer)) : [doc.body];
+  const parts = [];
+  for (const root of roots) {
+    const { text } = textIn(root);
+    let start = root.contains(range.startContainer) ? offsetOf(root, range.startContainer, range.startOffset) : 0;
+    let end = root.contains(range.endContainer) ? offsetOf(root, range.endContainer, range.endOffset) : text.length;
+    while (start < end && /\s/.test(text[start])) start++;
+    while (end > start && /\s/.test(text[end - 1])) end--;
+    if (end <= start) continue;
+    const page = root.closest('.reader-pdf-page');
+    parts.push({ ...(page && { n: Number(page.id.slice(5)) }), start, end, text: text.slice(start, end) });
+  }
+  return parts;
+}
+
+// The words at a place as they read on the page: paragraphs apart, lines joined.
+const BLOCKS = new Set('address article aside blockquote body caption center dd details div dl dt fieldset figcaption figure footer form h1 h2 h3 h4 h5 h6 header hr li main nav ol p pre section summary table tbody td tfoot th thead tr ul'.split(' '));
+const blockOf = node => { let el = node.parentNode; while (el && !BLOCKS.has(el.localName)) el = el.parentNode; return el; };
+const afterBreak = node => (node.previousSibling || node.parentNode.previousSibling)?.localName === 'br';
+
+function passage(root, { start, end }) {
+  const t = textIn(root);
+  let out = '', last = null;
+  for (let i = nodeIndex(t, start, false); i < t.nodes.length && t.starts[i] < end; i++) {
+    const node = t.nodes[i], piece = node.data.slice(Math.max(0, start - t.starts[i]), end - t.starts[i]);
+    if (!piece) continue;
+    const block = blockOf(node);
+    if (last && block !== last) out += '\n'; else if (afterBreak(node)) out += ' ';
+    out += piece.replace(/\s+/g, ' ');
+    last = block;
+  }
+  return out.replace(/ *\n[ \n]*/g, '\n').replace(/ {2,}/g, ' ').trim();
+}
+
+/* ---------- Highlights, notes and bookmarks ---------- */
+
+// Select some text, and the card has four colours to highlight it in, and a button to add a
+// note. Press a highlight to change it. They're kept in this browser, book by book, and listed
+// under Notes in the drawer with the pages you've bookmarked.
+const MARK_COLORS = ['yellow', 'green', 'blue', 'pink'];
+const ICON_BOOKMARK = 'M6 3.5h12V21l-6-4.4L6 21zM8 5.5v11.6l4-2.9 4 2.9V5.5z', ICON_BOOKMARKED = 'M6 3.5h12V21l-6-4.4L6 21z';
+const marks = { key: null, list: [] }; // those of the book that's open, in the order they come in it
+let markColor = 'yellow'; // the colour used last
+try { const c = localStorage.getItem('reader:mark-color'); if (MARK_COLORS.includes(c)) markColor = c; } catch {}
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+async function loadMarks() {
+  const { key } = book;
+  marks.key = key;
+  marks.list = [];
+  try {
+    const saved = await store(['marks'], 'readonly', s => s.get(key));
+    if (marks.key === key && saved) marks.list = [...saved.items, ...marks.list].sort(byPlace);
+  } catch (err) { console.warn('Your highlights couldn’t be read', err); }
+  if (marks.key === key) marksChanged(false);
+}
+
+const placeOf = mark => [book.spineIndex.get(mark.path) ?? Infinity, mark.parts[0]?.n || 0, mark.parts[0]?.start || 0];
+function byPlace(a, b) {
+  const x = placeOf(a), y = placeOf(b);
+  return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+}
+
+function marksChanged(save = true) {
+  marks.list.sort(byPlace);
+  for (const view of views) paintMarks(view);
+  updateBookmark();
+  if (tocOpen && drawerPanel === 'notes') renderNotes();
+  if (!save) return;
+  const { key, list } = marks;
+  store(['marks'], 'readwrite', s => {
+    if (list.length) s.put({ title: book.title, authors: book.authors, items: list }, key); else s.delete(key);
+  }).catch(err => { console.warn(err); toast('This couldn’t be saved: the browser’s storage may be full or switched off.'); });
+  navigator.storage?.persist?.().catch(() => {});
+}
+
+let found = null; // the search result gone to: { path, part }
+
+function paintMarks(view) {
+  const doc = view.doc, win = doc?.defaultView, registry = win?.CSS?.highlights;
+  if (!registry || !book || !doc.body) return; // nothing there yet
+  const { path } = doc.documentElement.dataset;
+  const sets = new Map([...MARK_COLORS, 'noted', 'found'].map(name => [name, []]));
+  for (const mark of marks.list) {
+    if (mark.type !== 'highlight' || mark.path !== path) continue;
+    for (const part of mark.parts) {
+      const range = rangeOf(doc, part);
+      if (!range) continue;
+      sets.get(mark.color).push(range);
+      if (mark.note) sets.get('noted').push(range);
+    }
+  }
+  const range = found && found.path === path && rangeOf(doc, found.part);
+  if (range) sets.get('found').push(range);
+  for (const [name, ranges] of sets) {
+    if (ranges.length) registry.set('reader-' + name, new win.Highlight(...ranges)); else registry.delete('reader-' + name);
+  }
+}
+
+// The highlight at a point on the page, the shortest if there are several.
+function markAt(x, y) {
+  const hits = marks.list.filter(mark => mark.type === 'highlight' && mark.path === currentPath
+    && mark.parts.some(part => [...rangeOf(main.doc, part)?.getClientRects() || []].some(r => x >= r.left && x <= r.right && y >= r.top - 2 && y <= r.bottom + 2)));
+  return hits.sort((a, b) => a.quote.length - b.quote.length)[0] || null;
+}
+
+// Highlights what's selected. Highlights it runs into become part of it, with their notes.
+function addHighlight(color) {
+  const selection = frame.contentWindow.getSelection();
+  if (selection.isCollapsed) return null;
+  const range = selection.getRangeAt(0), parts = partsOf(range);
+  if (!parts.length) { toast('This can’t be highlighted.'); return null; }
+  const touching = marks.list.filter(mark => mark.type === 'highlight' && mark.path === currentPath
+    && mark.parts.some(a => parts.some(b => a.n === b.n && a.start < b.end && b.start < a.end)));
+  const joined = new Map();
+  for (const part of [...touching.flatMap(mark => mark.parts), ...parts]) {
+    const have = joined.get(part.n);
+    if (!have) { joined.set(part.n, { ...part }); continue; }
+    have.start = Math.min(have.start, part.start);
+    have.end = Math.max(have.end, part.end);
+    const root = rootOf(main.doc, have);
+    if (root) have.text = textIn(root).text.slice(have.start, have.end);
+  }
+  const all = [...joined.values()].sort((a, b) => (a.n || 0) - (b.n || 0));
+  const mark = {
+    id: newId(), type: 'highlight', path: currentPath, parts: all, color,
+    quote: all.map(part => { const root = rootOf(main.doc, part); return root ? passage(root, part) : part.text; }).join(' '),
+    note: touching.map(m => m.note).filter(Boolean).join('\n'),
+    chapter: chapterOfText(rangeOf(main.doc, all[0]))?.label || '', created: Date.now(),
+  };
+  marks.list = marks.list.filter(m => !touching.includes(m));
+  marks.list.push(mark);
+  setMarkColor(color);
+  selection.removeAllRanges();
+  marksChanged();
+  return mark;
+}
+
+function setMarkColor(color) {
+  markColor = color;
+  try { localStorage.setItem('reader:mark-color', color); } catch {}
+}
+
+function removeMark(mark) {
+  marks.list = marks.list.filter(m => m !== mark);
+  marksChanged();
+}
+
+/* --- The card for a highlight --- */
+
+let cardMark = null, markTranslating = false, noteTimer = 0;
+
+function openMark(mark, writeNote = false) {
+  hideDefinition();
+  cardMark = mark;
+  markTranslating = false;
+  cardMode = 'mark';
+  cardText = mark.quote;
+  els.define.className = 'define text mark';
+  els.define.setAttribute('aria-label', 'Highlight');
+  els.defineWord.textContent = `“${mark.quote}”`;
+  els.defineBody.replaceChildren();
+  els.markNote.value = mark.note || '';
+  updateCardTools();
+  setCardFoot('mark', cardText);
+  els.define.hidden = false;
+  showTranslation(cardText);
+  const rects = mark.parts.map(part => rangeOf(main.doc, part)?.getBoundingClientRect()).filter(r => r && r.right > 0 && r.left < layout.width);
+  placeDefinition(rects[0] || new DOMRect(layout.width / 2, 0, 0, 0));
+  if (writeNote) els.markNote.focus();
+}
+
+function saveNote() {
+  clearTimeout(noteTimer);
+  if (!cardMark || !marks.list.includes(cardMark)) return;
+  const note = els.markNote.value.trim();
+  if (note === (cardMark.note || '')) return;
+  cardMark.note = note;
+  marksChanged();
+}
+
+// The tools on the card: colours, a note, copying and saving a word; for a highlight, its own
+// colour is ringed, its note is there to write in, and it can be deleted.
+function updateCardTools() {
+  const isMark = cardMode === 'mark';
+  for (const dot of els.markDots) dot.setAttribute('aria-pressed', isMark && dot.dataset.color === cardMark.color);
+  els.markNote.hidden = els.markDelete.hidden = !isMark;
+  els.markNoteBtn.hidden = isMark;
+  updateSaveWord();
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch { // without permission for that, the old way
+    const box = Object.assign(document.createElement('textarea'), { value: text });
+    box.style.cssText = 'position:fixed;opacity:0';
+    document.body.append(box);
+    box.select();
+    const ok = document.execCommand('copy');
+    box.remove();
+    if (!ok) { toast('This couldn’t be copied.'); return; }
+  }
+  toast('Copied');
+}
+
+/* --- Bookmarks --- */
+
+// The first character on the pages on screen.
+function firstOnScreen() {
+  if (book instanceof PdfBook) return { n: currentIndex * PDF_PAGES_PER_FILE + currentPage + 1, start: 0, end: 0, text: '' };
+  const root = main.doc.body, t = textIn(root), range = main.doc.createRange();
+  const pageOfChar = (node, i) => { range.setStart(node, i); range.setEnd(node, i + 1); return main.pageAt(range); };
+  for (let i = 0; i < t.nodes.length; i++) {
+    const { data } = t.nodes[i];
+    const first = data.search(/\S/), last = data.trimEnd().length - 1;
+    if (first < 0) continue;
+    const ends = pageOfChar(t.nodes[i], last);
+    if (ends == null || ends < currentPage) continue;
+    // In this piece of text: the first character on the page, found by halves.
+    let lo = first, hi = last;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if ((pageOfChar(t.nodes[i], mid) ?? 0) < currentPage) lo = mid + 1; else hi = mid; }
+    const start = t.starts[i] + lo, end = Math.min(t.text.length, start + 60);
+    return { start, end, text: t.text.slice(start, end) };
+  }
+  return { start: 0, end: 0, text: '' }; // a page of pictures
+}
+
+const markPage = mark => (mark.parts[0].n ? mark.parts[0].n - currentIndex * PDF_PAGES_PER_FILE - 1
+  : mark.parts[0].text ? main.pageAt(rangeOf(main.doc, mark.parts[0])) : Math.round((mark.fraction || 0) * (main.pages - 1)));
+const bookmarksHere = () => marks.list.filter(mark => {
+  if (mark.type !== 'bookmark' || mark.path !== currentPath) return false;
+  const page = markPage(mark);
+  return page != null && page >= currentPage && page < currentPage + layout.columns;
+});
+
+function toggleBookmark() {
+  if (!book || !currentPath) return;
+  const here = bookmarksHere();
+  if (here.length) marks.list = marks.list.filter(mark => !here.includes(mark));
+  else {
+    const part = firstOnScreen(), root = part.text && rootOf(main.doc, { ...part });
+    let start = part.start; // the page may start inside a word
+    while (root && start > 0 && /\S/.test(textIn(root).text[start - 1])) start--;
+    const quote = root ? passage(root, { start, end: start + 160 })
+      : part.n ? textOf(Object.assign(document.createElement('div'), { innerHTML: (book.texts.get(part.n) || '').replace(/<br>/g, ' ') })).slice(0, 160) : '';
+    marks.list.push({
+      id: newId(), type: 'bookmark', path: currentPath, parts: [part], fraction: pageFraction(), quote,
+      note: '', chapter: (chapterOfText(part.text ? rangeOf(main.doc, part) : null) || chapterAt(currentIndex, currentPage))?.label || '', created: Date.now(),
+    });
+  }
+  marksChanged();
+}
+
+function updateBookmark() {
+  const on = !!book && !!currentPath && bookmarksHere().length > 0;
+  els.ribbon.hidden = !on;
+  els.bookmarkBtn.setAttribute('aria-pressed', on);
+  els.bookmarkBtn.setAttribute('aria-label', on ? 'Remove this page’s bookmark' : 'Bookmark this page');
+  els.bookmarkBtn.title = on ? 'Remove the bookmark' : 'Bookmark this page';
+  els.bookmarkIcon.setAttribute('d', on ? ICON_BOOKMARKED : ICON_BOOKMARK);
+}
+
+/* --- The list --- */
+
+// Go to a place in the book: a highlight, a bookmark or, `lit` up on the page, a search result.
+function goToPlace(path, part, { lit = false, fraction = 0 } = {}) {
+  setToc(false);
+  const index = book.spineIndex.get(path);
+  const options = part.n ? { page: part.n - index * PDF_PAGES_PER_FILE - 1, pages: book.sizes[index] } : part.text ? { at: part } : { fraction };
+  return queueTurn(async () => {
+    if (lit) found = { path, part };
+    await render(path, options);
+    for (const view of views) paintMarks(view);
+    frame.contentWindow?.focus();
+  });
+}
+
+const chapterHeading = text => Object.assign(document.createElement('h3'), { className: 'place-chapter', textContent: text });
+
+function placeButton(onClick, ...children) {
+  const row = document.createElement('div'), button = document.createElement('button');
+  row.className = 'place';
+  button.type = 'button';
+  button.append(...children);
+  button.addEventListener('click', onClick);
+  row.append(button);
+  return row;
+}
+
+const span = (className, ...children) => { const el = document.createElement('span'); el.className = className; el.append(...children); return el; };
+
+function renderNotes() {
+  const { list } = marks;
+  const highlights = list.filter(mark => mark.type === 'highlight').length, bookmarks = list.length - highlights;
+  const count = (n, word) => (n ? `${n} ${word}${n === 1 ? '' : 's'}` : '');
+  els.notesCount.textContent = [count(highlights, 'highlight'), count(bookmarks, 'bookmark')].filter(Boolean).join(', ');
+  els.notesExport.hidden = !list.length;
+  if (!list.length) {
+    els.notesList.replaceChildren(Object.assign(document.createElement('p'), {
+      className: 'toc-none', textContent: 'Nothing here yet. Select some text to highlight it or add a note, or press the ribbon at the top to bookmark a page.',
+    }));
+    return;
+  }
+  const rows = [];
+  let chapter = null;
+  for (const mark of list) {
+    if (mark.chapter !== chapter) { chapter = mark.chapter; rows.push(chapterHeading(chapter || book.title)); }
+    const children = [];
+    if (mark.type === 'bookmark') {
+      const kind = span('place-kind');
+      kind.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON_BOOKMARKED}"/></svg>`;
+      kind.append(mark.parts[0].n ? `Bookmark · page ${mark.parts[0].n}` : 'Bookmark');
+      children.push(kind);
+    }
+    if (mark.quote) children.push(span('place-quote', mark.type === 'bookmark' ? `${mark.quote}…` : mark.quote));
+    if (mark.note) children.push(span('place-note', mark.note));
+    const row = placeButton(() => goToPlace(mark.path, mark.parts[0], mark), ...children);
+    if (mark.color) row.dataset.color = mark.color;
+    const x = Object.assign(document.createElement('button'), { type: 'button', className: 'place-remove', textContent: '×', title: 'Delete' });
+    x.setAttribute('aria-label', mark.type === 'bookmark' ? 'Delete this bookmark' : 'Delete this highlight');
+    x.addEventListener('click', () => removeMark(mark));
+    row.append(x);
+    rows.push(row);
+  }
+  els.notesList.replaceChildren(...rows);
+}
+
+// The highlights and notes as text (Markdown), to keep or send.
+function notesAsText() {
+  const lines = [`# ${book.title}`, ''];
+  if (book.authors.length) lines.push(`by ${book.authors.join(', ')}`, '');
+  let chapter = null;
+  for (const mark of marks.list) {
+    if (mark.chapter !== chapter) { chapter = mark.chapter; if (chapter) lines.push(`## ${chapter}`, ''); }
+    if (mark.type === 'bookmark') lines.push(`Bookmark${mark.parts[0].n ? `, page ${mark.parts[0].n}` : ''}${mark.quote ? `: “${mark.quote}…”` : ''}`, '');
+    else lines.push(...mark.quote.split('\n').flatMap((line, i) => (i ? ['>', `> ${line}`] : [`> ${line}`])), '');
+    if (mark.note) lines.push(`Note: ${mark.note}`, '');
+  }
+  return lines.join('\n');
+}
+
+// On a phone or tablet, text is shared with another app; elsewhere it's saved as a file.
+async function sendText(title, text) {
+  if (androidApp) {
+    await androidApp('share', { title, text }).catch(() => toast('This couldn’t be shared.'));
+    return;
+  }
+  const name = `${title.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80)}.md`;
+  if (matchMedia('(pointer: coarse)').matches && navigator.share) {
+    const file = new File([text], name.replace(/\.md$/, '.txt'), { type: 'text/plain' });
+    try {
+      await navigator.share(navigator.canShare?.({ files: [file] }) ? { files: [file], title } : { title, text });
+      return;
+    } catch (err) { if (err.name === 'AbortError') return; }
+  }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'text/markdown' })), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+
+/* ---------- Searching in the book ---------- */
+
+// The book's files are searched one after another, and the results listed under their chapters
+// as they come. Capitals, accents and the kind of quotes don't matter. Words are matched from
+// their start ("art" finds "artist", not "heart"), unless that finds nothing.
+const MAX_FOUND = 300;
+const bookTexts = new WeakMap(); // book -> Map(file or PDF page -> its text, ready to search)
+let findRun = 0, findTimer = 0, findQuery = '';
+
+function foldChar(c) {
+  if (c >= 'a' && c <= 'z') return c;
+  if (c === '’' || c === '‘' || c === 'ʼ') return "'";
+  if (c === '“' || c === '”' || c === '„') return '"';
+  if (c === '–' || c === '—' || c === '‑') return '-';
+  if (c === '\u00ad' || c === '\u200b') return ''; // soft hyphens
+  const code = c.charCodeAt(0);
+  if (code > 0xbf && (code < 0x530 || (code >= 0x1e00 && code < 0x2000))) c = c.normalize('NFD')[0]; // é → e
+  const lower = c.toLowerCase();
+  return lower.length === 1 ? lower : c;
+}
+
+// Text ready to search: folded, its spaces and breaks made one space, with where each character
+// is in the original. `pieces` are [text, whether a line or paragraph starts here].
+function searchable(pieces) {
+  let raw = '', folded = '', space = true;
+  const map = [];
+  for (const [text, starts] of pieces) {
+    if (starts && !space) { folded += ' '; map.push(raw.length); space = true; }
+    for (let i = 0; i < text.length; i++) {
+      if (/\s/.test(text[i])) {
+        if (!space) { folded += ' '; map.push(raw.length + i); space = true; }
+        continue;
+      }
+      const c = foldChar(text[i]);
+      if (!c) continue;
+      folded += c;
+      map.push(raw.length + i);
+      space = false;
+    }
+    raw += text;
+  }
+  return { raw, folded, map };
+}
+
+async function fileText(of, path) {
+  const type = of.mediaType(path);
+  if (type.startsWith('image/') && type !== 'image/svg+xml') return searchable([]);
+  const doc = parseMarkup(await of.zip.text(path), type), body = byTag(doc, 'body') || doc.documentElement;
+  const pieces = [], anchors = new Map();
+  const wanted = new Set(of.chapters.filter(entry => entry.path === path && entry.hash).map(entry => entry.hash));
+  let at = 0, starts = true;
+  const walk = el => {
+    for (const name of [el.getAttribute?.('id'), el.getAttribute?.('name')]) if (wanted.has(name) && !anchors.has(name)) anchors.set(name, at);
+    for (let node = el.firstChild; node; node = node.nextSibling) {
+      if (node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE) {
+        pieces.push([node.data, starts]);
+        at += node.data.length;
+        if (node.data.trim()) starts = false;
+      } else if (node.nodeType === Node.ELEMENT_NODE && !/^(script|style|template)$/.test(node.localName)) {
+        const block = BLOCKS.has(node.localName) || node.localName === 'br';
+        if (block) starts = true;
+        walk(node);
+        if (block) starts = true;
+      }
+    }
+  };
+  walk(body);
+  return Object.assign(searchable(pieces), { anchors });
+}
+
+// The parts of the book to search: its files, or a PDF's pages.
+function* searchParts(of) {
+  if (of instanceof PdfBook) {
+    for (let n = 1; n <= of.count; n++) yield { key: n, n, path: of.spine[Math.floor((n - 1) / PDF_PAGES_PER_FILE)], read: async () => searchable(await of.pageText(n)) };
+  } else for (const path of of.spine) yield { key: path, path, read: () => fileText(of, path) };
+}
+
+function chapterFor(of, { path, n }, text, offset) {
+  if (n) return of.chapters.findLast(entry => entry.page <= n)?.label || `Page ${n}`;
+  const index = of.spineIndex.get(path);
+  return of.chapters.findLast(entry => {
+    const i = of.spineIndex.get(entry.path);
+    return i < index || (i === index && (entry.hash ? text.anchors?.get(entry.hash) ?? 0 : 0) <= offset);
+  })?.label || of.title;
+}
+
+const NO_SPACES = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/; // Thai, Chinese, Japanese… don't put spaces between words
+
+async function searchBook(query) {
+  const run = ++findRun, of = book;
+  findQuery = query;
+  const wanted = searchable([[query, false]]).folded.trim();
+  els.findList.replaceChildren();
+  if (wanted.length < (NO_SPACES.test(wanted) ? 1 : 2)) { els.findStatus.textContent = ''; return; }
+  els.findStatus.textContent = 'Searching…';
+  if (!bookTexts.has(of)) bookTexts.set(of, new Map());
+  const texts = bookTexts.get(of);
+  for (const anywhere of NO_SPACES.test(wanted) || !/^[\p{L}\p{N}]/u.test(wanted) ? [true] : [false, true]) {
+    let count = 0, chapter = null, inside = 0, waited = performance.now();
+    for (const part of searchParts(of)) {
+      let text = texts.get(part.key);
+      if (!text) {
+        text = await part.read().catch(err => { console.warn('Could not search', part.path, err); return searchable([]); });
+        if (run !== findRun) return;
+        texts.set(part.key, text);
+      }
+      if (performance.now() - waited > 40) { await new Promise(resolve => setTimeout(resolve)); waited = performance.now(); }
+      if (run !== findRun) return;
+      const rows = [];
+      for (let i = text.folded.indexOf(wanted); i >= 0 && count < MAX_FOUND; i = text.folded.indexOf(wanted, i + wanted.length)) {
+        if (!anywhere && i && /[\p{L}\p{N}]/u.test(text.folded[i - 1])) { inside++; continue; }
+        count++;
+        const start = text.map[i], end = text.map[i + wanted.length - 1] + 1;
+        const label = chapterFor(of, part, text, start);
+        if (label !== chapter) { chapter = label; rows.push(chapterHeading(label)); }
+        rows.push(resultRow(part, text, i, wanted.length, { ...(part.n && { n: part.n }), start, end, text: text.raw.slice(start, end) }));
+      }
+      els.findList.append(...rows);
+      if (rows.length) els.findStatus.textContent = `${count} so far…`;
+      if (count >= MAX_FOUND) break;
+    }
+    if (count || !inside) {
+      els.findStatus.textContent = count >= MAX_FOUND ? `The first ${MAX_FOUND} results` : count ? `${count} result${count === 1 ? '' : 's'}`
+        : of instanceof PdfBook && ![...texts.values()].some(text => text.folded) ? 'This PDF’s pages are pictures, without text to search.' : `“${query.trim()}” isn’t in this book.`;
+      return;
+    }
+  }
+}
+
+function resultRow(part, text, at, length, place) {
+  const show = (from, to) => { let out = ''; for (let k = Math.max(0, from); k < Math.min(to, text.map.length); k++) out += text.folded[k] === ' ' ? ' ' : text.raw[text.map[k]]; return out; };
+  let from = Math.max(0, at - 45), to = Math.min(text.map.length, at + length + 75);
+  while (from > 0 && text.folded[from - 1] !== ' ' && from < at) from++;
+  while (to < text.map.length && text.folded[to] !== ' ' && to > at + length) to--;
+  const quote = span('place-quote', from > 0 ? '…' : '', show(from, at), Object.assign(document.createElement('b'), { textContent: show(at, at + length) }), show(at + length, to), to < text.map.length ? '…' : '');
+  const row = placeButton(() => goToPlace(part.path, place, { lit: true }), quote);
+  if (part.n) row.firstChild.prepend(span('place-kind', `Page ${part.n}`));
+  return row;
+}
+
+/* ---------- The drawer ---------- */
+
+let drawerPanel = 'contents';
+
+function openPanel(name) {
+  drawerPanel = name;
+  for (const tab of els.drawerTabs) {
+    const on = tab.dataset.panel === name;
+    tab.setAttribute('aria-selected', on);
+    $('panel-' + tab.dataset.panel).hidden = !on;
+  }
+  els.findInput.hidden = name !== 'find';
+  els.toc.scrollTop = 0;
+  if (name === 'notes') renderNotes();
+  if (name === 'contents') updateTimeLeft();
 }
 
 /* ---------- Dictionary ---------- */
@@ -2098,23 +3271,32 @@ function checkSelection() {
   const selection = frame.contentWindow?.getSelection();
   const raw = selection && !selection.isCollapsed ? selection.toString() : '';
   const text = raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
-  if (!text || text.length > 3000 || !/\p{L}/u.test(text)) { hideDefinition(); return; }
+  if (!text || !/\p{L}/u.test(text)) { if (cardMode !== 'mark') hideDefinition(); return; } // a highlight's card has no selection
   // A word or short phrase in an English book is looked up; anything else is translated, with
   // its punctuation, its lines joined and its paragraphs kept apart.
   const word = text.length <= 40 && text.split(/\s+/).length <= 3 && bookFrom() === 'en';
   const shown = word ? text : raw.trim().replace(/[ \t]*\n[ \t]*(\n\s*)+/g, '\n\n').replace(/(?<!\n)\n(?!\n)/g, ' ').replace(/[ \t]+/g, ' ');
   if (shown === definedText && !els.define.hidden) return;
-  showDefinition(shown, selection.getRangeAt(0).getBoundingClientRect(), word ? 'word' : 'text');
+  const range = selection.getRangeAt(0);
+  cardSentence = isWord(shown) ? sentenceAround(range) : '';
+  showDefinition(shown, range.getBoundingClientRect(), word ? 'word' : 'text');
 }
 
 async function showDefinition(text, rect, mode = 'word') {
   const seq = ++lookupSeq;
+  saveNote();
+  stopHearing();
+  cardMark = null;
+  cardSenses = [];
   definedText = cardText = text;
   cardMode = mode;
   els.define.classList.toggle('text', mode === 'text');
+  els.define.classList.remove('mark');
   els.define.setAttribute('aria-label', mode === 'text' ? 'Translation' : 'Dictionary');
   els.defineWord.textContent = mode === 'text' ? `“${text}”` : text;
   setCardFoot(mode, text);
+  updateCardTools();
+  offerToHear(els.hearWord, bookFrom(), isWord(text) ? text : '');
   if (mode === 'word') els.defineBody.replaceChildren(note('Looking it up…')); else els.defineBody.replaceChildren();
   els.define.hidden = false;
   showTranslation(text);
@@ -2132,6 +3314,7 @@ async function showDefinition(text, rect, mode = 'word') {
     return;
   }
   if (seq !== lookupSeq) return;
+  cardSenses = entries.flatMap(({ word, senses }) => senses.map(([pos, definition]) => [word.replace(/_/g, ' '), pos, definition]));
   const body = [];
   for (const { word, senses } of entries) {
     const headword = word.replace(/_/g, ' ');
@@ -2182,13 +3365,20 @@ function placeDefinition(rect) {
   card.classList.toggle('top', y >= area.height / 2);
   const left = x - card.offsetWidth / 2;
   card.style.left = Math.round(Math.max(12, Math.min(area.width - card.offsetWidth - 12, left))) + 'px';
+  // Above the player, when it's open.
+  card.style.bottom = y < area.height / 2 && !els.player.hidden ? `${els.player.offsetHeight + 14}px` : '';
 }
 
 // `deselect` also clears the selection, so turning the page or closing the card starts afresh.
 function hideDefinition(deselect = false) {
   lookupSeq++;
   translateSeq++;
+  saveNote();
+  stopHearing();
+  cardMark = null;
+  cardMode = 'word';
   definedText = cardText = '';
+  if (els.define.contains(document.activeElement)) document.activeElement.blur();
   els.define.hidden = true;
   if (deselect) {
     const selection = frame.contentWindow?.getSelection();
@@ -2448,15 +3638,19 @@ let translateSeq = 0, cardText = '', cardMode = 'word';
 async function showTranslation(text) {
   const seq = ++translateSeq;
   const to = translation.to, from = bookFrom(), out = els.translationText;
-  els.translation.hidden = cardMode === 'word' && !to;
-  els.translateBtn.hidden = cardMode !== 'word' || !!to;
-  els.translationLang.textContent = to ? languageName(to) : 'Choose a language';
+  els.translation.hidden = !to || (cardMode === 'mark' && !markTranslating);
+  offerToHear(els.hearTranslation, null, '');
+  if (to) els.translationLang.textContent = languageName(to);
   const show = (message, kind = '') => {
     out.className = `translation-text${kind ? ' ' + kind : ''}`;
-    out.lang = kind ? '' : bcp47(to);
+    out.lang = kind || !message ? '' : bcp47(to);
     out.textContent = message;
+    if (kind || !message) return;
+    offerToHear(els.hearTranslation, to, message);
+    addTranslationToWord(message);
   };
-  if (!to) { show(''); out.append(actionButton('Choose a language to translate into', openLanguages)); return; }
+  if (els.translation.hidden) return;
+  if (text.length > 3000) { show('Select a shorter passage to translate it.', 'waiting'); return; }
   if (to === from) { show(`This book is in ${languageName(to)}.`, 'waiting'); return; }
   const engine = translationEngine();
   if (engine === 'link') {
@@ -2503,17 +3697,20 @@ async function showTranslation(text) {
 // The card's foot: where the meaning or translation comes from, and a link for more.
 function setCardFoot(mode, text) {
   const engine = translationEngine();
-  els.translateBtn.hidden = mode !== 'word' || !!translation.to;
+  els.translateBtn.hidden = !!translation.to && (mode !== 'mark' || markTranslating);
   if (mode === 'word') {
     els.defineSource.textContent = 'WordNet 3.1';
     els.defineMore.textContent = 'More on Wiktionary';
     els.defineMore.href = `https://en.wiktionary.org/wiki/${encodeURIComponent(text)}`;
     els.defineMore.hidden = false;
+  } else if (!translation.to || (mode === 'mark' && !markTranslating)) {
+    els.defineSource.textContent = '';
+    els.defineMore.hidden = true;
   } else {
     els.defineSource.textContent = engine === 'mozilla' ? 'Firefox Translations · on this device' : engine === 'browser' ? 'Translated by your browser' : '';
     els.defineMore.textContent = 'Google Translate';
-    els.defineMore.href = googleUrl(text, bookFrom(), translation.to || 'en');
-    els.defineMore.hidden = engine === 'link' || !translation.to;
+    els.defineMore.href = googleUrl(text, bookFrom(), translation.to);
+    els.defineMore.hidden = engine === 'link';
   }
   els.defineFoot.hidden = !els.defineSource.textContent && els.defineMore.hidden && els.translateBtn.hidden;
 }
@@ -2536,6 +3733,7 @@ function openLanguages() {
 
 function chooseLanguage(code) {
   translation.to = code;
+  if (cardMode === 'mark') markTranslating = true;
   saveTranslation();
   els.languages.hidePopover();
   if (translationEngine() === 'mozilla' && modelPairs(bookFrom(), code).some(p => !downloadedPairs.has(p))) downloadLanguage(code);
@@ -2837,7 +4035,7 @@ function upcoming(unit, n) {
   let b = unit.b, s = unit.s + 1;
   while (out.length < n && b < blocks.length) {
     const block = blocks[b];
-    if (block.el && !block.sentences) break;
+    if (block.el && !pdfText(block)) break;
     if (s < sentencesOf(block).length) out.push(unitFor(unit.doc, b, s++));
     else { b++; s = 0; }
   }
@@ -2969,7 +4167,7 @@ async function fetchWithProgress(url, signal, onProgress, fetcher = fetch) {
     if (done) break;
     chunks.push(value);
     received += value.length;
-    onProgress(received / total);
+    onProgress(Math.min(1, received / total)); // the total is of compressed bytes, if the server compresses
   }
   return new Blob(chunks);
 }
@@ -3009,9 +4207,24 @@ async function downloadVoice(voice) {
   return entry.promise;
 }
 
-// Piper runs in a worker; one voice is loaded at a time.
+// Speech as a sound file (WAV), which an audio element can play.
+function wavOf({ audio, sampleRate }) {
+  const view = new DataView(new ArrayBuffer(44 + audio.length * 2));
+  const text = (at, s) => { for (let i = 0; i < s.length; i++) view.setUint8(at + i, s.charCodeAt(i)); };
+  text(0, 'RIFF'); view.setUint32(4, 36 + audio.length * 2, true); text(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  text(36, 'data'); view.setUint32(40, audio.length * 2, true);
+  for (let i = 0; i < audio.length; i++) view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, audio[i])) * 32767, true);
+  return new Blob([view.buffer], { type: 'audio/wav' });
+}
+const SILENCE = URL.createObjectURL(wavOf({ audio: new Float32Array(800), sampleRate: 8000 }));
+
+// Piper runs in a worker; one voice is loaded at a time. Its speech plays in an audio element,
+// which goes on with the screen off or another app in front. A silent sound plays along with it,
+// so there's no gap between sentences in which a phone would take the reading to be over.
 const piper = {
-  worker: null, loaded: null, loading: null, seq: 0, calls: new Map(), ctx: null, playing: null,
+  worker: null, loaded: null, loading: null, seq: 0, calls: new Map(), sound: null, hum: null, playing: null,
 
   call(msg, transfer = []) {
     if (!this.worker) {
@@ -3052,38 +4265,58 @@ const piper = {
     return promise;
   },
 
-  audio() {
+  // Called while a tap is being handled: phones only let sound start from one.
+  ready() {
     // Heard even with an iPhone's ringer switched off, like other spoken audio.
     if (navigator.audioSession && navigator.audioSession.type !== 'playback') try { navigator.audioSession.type = 'playback'; } catch {}
-    this.ctx ??= new (window.AudioContext || window.webkitAudioContext)();
-    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-    return this.ctx;
+    if (!this.sound) {
+      this.sound = new Audio(SILENCE);
+      this.sound.play().catch(() => {});
+      this.hum = new Audio(URL.createObjectURL(wavOf({ audio: new Float32Array(8000 * 12), sampleRate: 8000 })));
+      this.hum.loop = true;
+    }
+    this.hum.play().catch(() => {});
   },
 
-  // Plays a sentence's audio, telling `onWord` each word as it's said. Resolves true at the end,
-  // false if stopped.
+  // Plays a sentence, telling `onWord` each word as it's said. Resolves true at the end, false if stopped.
   play(spoken, onWord) {
-    const ctx = this.audio();
-    const buffer = ctx.createBuffer(1, spoken.audio.length, spoken.sampleRate);
-    buffer.copyToChannel(spoken.audio, 0);
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(ctx.destination);
-    const t0 = ctx.currentTime + 0.03;
-    source.start(t0);
-    return new Promise(resolve => {
+    this.ready();
+    const { sound, hum } = this, url = URL.createObjectURL(wavOf(spoken));
+    return new Promise((resolve, reject) => {
       let last = -1, frame = 0;
-      const tick = () => {
-        const t = ctx.currentTime - t0 + 0.04;
+      const follow = () => {
+        const t = sound.currentTime + 0.04;
         let i = last;
         while (i + 1 < spoken.times.length && spoken.times[i + 1][0] <= t) i++;
         if (i !== last && i >= 0) { last = i; onWord(i); }
-        frame = requestAnimationFrame(tick);
       };
-      tick();
-      const done = finished => { cancelAnimationFrame(frame); source.onended = null; this.playing = null; resolve(finished); };
-      source.onended = () => done(true);
-      this.playing = { stop: () => { try { source.stop(); } catch {} done(false); } };
+      const tick = () => { follow(); frame = requestAnimationFrame(tick); };
+      const beat = setInterval(follow, 300); // there are no frames while the page is out of sight
+      const finish = () => {
+        cancelAnimationFrame(frame);
+        clearInterval(beat);
+        sound.onended = sound.onerror = sound.onpause = sound.onplay = null;
+        URL.revokeObjectURL(url);
+        this.playing = null;
+      };
+      const mine = this.playing = {
+        paused: false,
+        stop: () => { finish(); sound.pause(); resolve(false); },
+        pause: () => { mine.paused = true; sound.pause(); hum.pause(); },
+        resume: () => { mine.paused = false; hum.play().catch(() => {}); return sound.play(); },
+      };
+      sound.onended = () => { finish(); resolve(true); };
+      sound.onerror = () => { finish(); reject(new Error('The sound couldn’t be played')); };
+      // A phone call, or unplugged headphones, pause the sound; it may start again after the call.
+      sound.onpause = () => { if (!sound.ended && this.playing && !this.playing.paused) interrupted(true); };
+      sound.onplay = () => { if (this.playing?.paused) interrupted(false); };
+      sound.src = url;
+      sound.play().then(() => { if (this.playing === mine) tick(); }, err => {
+        if (err.name === 'AbortError' || this.playing !== mine) return;
+        if (err.name === 'NotAllowedError') { interrupted(true); sayStatus('Press play to start reading.'); return; }
+        finish();
+        reject(err);
+      });
     });
   },
 };
@@ -3129,6 +4362,7 @@ const device = {
 
 function stopVoices() {
   piper.playing?.stop();
+  stopHearing();
   if (window.speechSynthesis?.speaking || window.speechSynthesis?.pending) window.speechSynthesis.cancel();
 }
 
@@ -3147,7 +4381,7 @@ async function startSaying(cursor = null) {
   }
   const run = ++say.run;
   stopVoices();
-  if (voice.id) piper.audio(); // starts the audio while this is still a tap, as browsers require
+  if (voice.id) piper.ready(); // while this is still a tap
   say.playing = true;
   hideDefinition();
   updatePlayer();
@@ -3170,6 +4404,7 @@ async function readFrom(cursor, run, voice) {
   while (run === say.run) {
     const unit = await unitAt(cursor, run);
     if (run !== say.run) return;
+    if (sleepNow(unit)) { goToSleep(unit); return; }
     if (!unit) {
       // The end of the chapter: on to the next.
       if (cursor.doc !== main.doc) return;
@@ -3183,6 +4418,7 @@ async function readFrom(cursor, run, voice) {
     say.cursor = { doc: unit.doc, b: unit.b, s: unit.s };
     highlight(unit.doc, 'reader-word', null);
     highlight(unit.doc, 'reader-sentence', unit.range());
+    updateSession();
     const onWord = i => { if (run === say.run) sayWord(unit, i); };
     let finished;
     if (voice.id) {
@@ -3194,7 +4430,11 @@ async function readFrom(cursor, run, voice) {
         return;
       }
       if (run !== say.run) return;
-      finished = await piper.play(spoken, onWord);
+      try { finished = await piper.play(spoken, onWord); } catch (err) {
+        console.warn(err);
+        if (run === say.run) failSaying('The sound stopped. Press play to try again.');
+        return;
+      }
     } else {
       finished = await device.say(unit, voice, onWord, run);
     }
@@ -3206,25 +4446,36 @@ async function readFrom(cursor, run, voice) {
 function pauseSaying() {
   if (!say.playing) return;
   say.playing = false;
-  if (piper.playing && piper.ctx) piper.ctx.suspend(); // carries on from the same word
-  else { say.run++; stopVoices(); }
+  if (piper.playing) piper.playing.pause(); // carries on from the same word
+  else { say.run++; stopVoices(); piper.hum?.pause(); }
   keepAwake(false);
   updatePlayer();
 }
 
 function resumeSaying() {
-  if (piper.playing && piper.ctx?.state === 'suspended' && voiceFor(speech.voice)?.id) {
+  if (sleepTimer.done) setSleep(null);
+  if (piper.playing?.paused && voiceFor(speech.voice)?.id) {
     say.playing = true;
-    piper.ctx.resume();
+    sayStatus('');
+    piper.playing.resume().catch(() => { if (say.playing) pauseSaying(); });
     keepAwake(true);
     updatePlayer();
   } else startSaying();
 }
 
+// Something else paused the sound, or let it go on.
+function interrupted(paused) {
+  piper.playing.paused = paused;
+  if (paused) piper.hum.pause(); else piper.hum.play().catch(() => {});
+  say.playing = !paused;
+  keepAwake(!paused);
+  updatePlayer();
+}
+
 function stopSaying() {
   say.run++;
   stopVoices();
-  if (piper.ctx?.state === 'suspended') piper.ctx.resume().catch(() => {});
+  piper.hum?.pause();
   say.playing = false;
   say.cursor = say.unit = null;
   say.waitingFor = null;
@@ -3241,6 +4492,7 @@ function endSaying() {
 function failSaying(message) {
   say.run++;
   stopVoices();
+  piper.hum?.pause();
   say.playing = false;
   keepAwake(false);
   updatePlayer();
@@ -3273,14 +4525,118 @@ function skipSentence(dir) {
   }
 }
 
+// The screen stays on while you follow the words, unless the sleep timer is set. With the screen
+// off, or another app in front, reading goes on.
 function keepAwake(on) {
-  if (on && !say.wake && navigator.wakeLock) {
-    say.wake = navigator.wakeLock.request('screen').catch(() => null);
-  } else if (!on && say.wake) {
+  if (on && !sleepTimer.kind && !document.hidden) {
+    if (!say.wake && navigator.wakeLock) say.wake = navigator.wakeLock.request('screen').catch(() => null);
+  } else if (say.wake) {
     say.wake.then(lock => lock?.release()).catch(() => {});
     say.wake = null;
   }
 }
+
+/* --- The sleep timer --- */
+
+// Reading stops at the end of the sentence when the time is up, or where the chapter ends.
+const sleepTimer = { kind: null, until: 0, chapter: null, done: false };
+let sleepTicking = 0;
+
+const chapterOfUnit = unit => chapterOfText(unit?.word(0));
+
+function setSleep(kind) {
+  sleepTimer.kind = kind;
+  sleepTimer.done = false;
+  sleepTimer.until = typeof kind === 'number' ? Date.now() + kind * 60000 : 0;
+  sleepTimer.chapter = kind === 'chapter' ? chapterOfUnit(say.unit) || chapterAround() : null;
+  clearInterval(sleepTicking);
+  if (sleepTimer.until) sleepTicking = setInterval(updateSleep, 10000);
+  if (say.playing) keepAwake(true);
+  updateSleep();
+}
+
+function sleepNow(unit) {
+  if (sleepTimer.until) return Date.now() >= sleepTimer.until;
+  if (sleepTimer.kind !== 'chapter') return false;
+  if (!unit) { // the end of a file: the chapter may go on in the next
+    const next = chapterAt(currentIndex + 1, 0);
+    return next !== sleepTimer.chapter || !sleepTimer.chapter;
+  }
+  return !!sleepTimer.chapter && chapterOfUnit(unit) !== sleepTimer.chapter;
+}
+
+function goToSleep(unit) {
+  if (unit) say.cursor = { doc: unit.doc, b: unit.b, s: unit.s };
+  const chapter = sleepTimer.kind === 'chapter';
+  pauseSaying();
+  if (unit) { say.unit = unit; updatePlayer(); }
+  setSleep(null);
+  sleepTimer.done = true;
+  sayStatus(chapter ? 'Stopped at the end of the chapter.' : 'Stopped by the sleep timer.');
+}
+
+function updateSleep() {
+  const { kind, until } = sleepTimer;
+  const left = Math.max(1, Math.ceil((until - Date.now()) / 60000));
+  els.saySleepLeft.textContent = until ? `${left} min` : kind ? 'Chapter' : '';
+  els.saySleep.setAttribute('aria-pressed', !!kind);
+  els.saySleep.setAttribute('aria-label', until ? `Sleep timer: ${left} minutes left` : kind ? 'Sleep timer: the end of the chapter' : 'Sleep timer');
+  for (const option of els.sleepOptions) option.setAttribute('aria-checked', String(kind ?? '') === option.dataset.sleep);
+}
+
+/* --- The lock screen, the notification and headphones --- */
+
+// They show the book being read, and can pause it or go a sentence back or on. Browsers and the
+// iPhone app do this from the page (the Media Session API); on Android the app does it, and
+// keeps the reading going with the screen off.
+let sessionShown = '', sessionCover = null; // { key, data }
+
+async function coverData() {
+  if (sessionCover?.key === book.key) return sessionCover.data;
+  const mine = sessionCover = { key: book.key, data: '' };
+  try {
+    const blob = (await library.cover('book:' + book.key))?.cover;
+    if (blob) mine.data = await new Promise(resolve => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => resolve(''); r.readAsDataURL(blob); });
+  } catch {}
+  return mine.data;
+}
+
+async function updateSession() {
+  const on = say.open && !!say.unit && !!book;
+  const chapter = on ? chapterOfUnit(say.unit)?.label || chapterAround()?.label || '' : '';
+  const state = on ? JSON.stringify([book.key, chapter, say.playing]) : '';
+  if (state === sessionShown) return;
+  sessionShown = state;
+  if (!on) {
+    androidApp?.('stopSession').catch(() => {});
+    if (navigator.mediaSession) { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; }
+    return;
+  }
+  const { title } = book, artist = book.authors.join(', '), { playing } = say, cover = await coverData();
+  if (sessionShown !== state) return;
+  if (androidApp) androidApp('session', { title, artist, chapter, playing, cover }).catch(err => console.warn('Could not show the player', err));
+  else if (navigator.mediaSession && window.MediaMetadata) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: chapter || title, artist: artist || title, album: title, artwork: cover ? [{ src: cover, sizes: '300x450', type: 'image/jpeg' }] : [] });
+    navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+  }
+}
+
+function onSessionControl(action) {
+  if (!say.open) return;
+  if (action === 'play') { if (!say.playing) resumeSaying(); }
+  else if (action === 'pause') pauseSaying();
+  else if (action === 'toggle') { if (say.playing) pauseSaying(); else resumeSaying(); }
+  else if (action === 'previous') skipSentence(-1);
+  else if (action === 'next') skipSentence(1);
+  else if (action === 'stop') closePlayer();
+}
+
+if (navigator.mediaSession && !androidApp) {
+  for (const [name, action] of [['play', 'play'], ['pause', 'pause'], ['previoustrack', 'previous'], ['nexttrack', 'next'], ['stop', 'stop']]) {
+    try { navigator.mediaSession.setActionHandler(name, () => onSessionControl(action)); } catch {}
+  }
+}
+window.addEventListener('readerControl', e => onSessionControl(e.action)); // from the Android app
 
 /* --- The player and the voices --- */
 
@@ -3299,6 +4655,7 @@ function updatePlayer() {
   const voice = voiceFor(speech.voice);
   els.sayVoice.textContent = voice?.label || 'Voices';
   els.sayVoice.setAttribute('aria-label', voice ? `Voice: ${voice.label}` : 'Choose a voice');
+  updateSession();
 }
 
 function openPlayer() {
@@ -3313,6 +4670,8 @@ function closePlayer() {
   say.open = false;
   sayStatus('');
   if (els.voices.matches(':popover-open')) els.voices.hidePopover();
+  if (els.sleepMenu.matches(':popover-open')) els.sleepMenu.hidePopover();
+  setSleep(null);
   updatePlayer();
 }
 
@@ -3358,7 +4717,7 @@ function stopSample() {
 
 async function chooseVoice(voice) {
   stopSample();
-  if (voice.id) piper.audio(); // while this is still a tap: phones only start sound from one
+  if (voice.id) piper.ready(); // while this is still a tap
   const before = speech.voice;
   speech.voice = voice.key;
   saveSpeech();
@@ -3453,6 +4812,320 @@ function renderVoices() {
   els.voiceList.replaceChildren(...rows);
 }
 
+/* ---------- Your words ---------- */
+
+// Save a word from its card, and it's kept with its meaning, its translation (when you've chosen
+// a language) and the sentence you met it in. The library's My words page lists them and shows
+// them as flashcards: a word you knew comes back after 1, 3, 7, 14, 30, then 90 days; one you
+// didn't, again before you finish, and then from the start.
+const REVIEW_DAYS = [0, 1, 3, 7, 14, 30, 90];
+const words = new Map(); // id -> the saved word
+const wordId = (lang, text) => `${lang}:${text.toLowerCase().replace(/[’‘]/g, "'")}`;
+let cardSenses = [], cardSentence = ''; // the meanings on the card, and the sentence the selection is in
+
+async function loadWords() {
+  try { for (const word of await store(['words'], 'readonly', s => s.getAll())) words.set(word.id, word); }
+  catch (err) { console.warn('Your words couldn’t be read', err); }
+  updateSaveWord();
+}
+
+function putWord(word) {
+  words.set(word.id, word);
+  store(['words'], 'readwrite', s => { s.put(word); }).catch(err => { console.warn(err); toast('This word couldn’t be saved.'); });
+  navigator.storage?.persist?.().catch(() => {});
+}
+
+function removeWord(id) {
+  words.delete(id);
+  store(['words'], 'readwrite', s => { s.delete(id); }).catch(err => console.warn(err));
+}
+
+// Words and short phrases can be saved, not sentences.
+const isWord = text => !!text && text.length <= 40 && text.split(/\s+/).length <= 3;
+const shownTranslation = () => (translation.to && !els.translation.hidden && els.translationText.className === 'translation-text' && els.translationText.lang
+  ? els.translationText.textContent : '');
+
+function updateSaveWord() {
+  const can = cardMode !== 'mark' && isWord(cardText);
+  els.saveWord.hidden = !can;
+  if (!can) return;
+  const saved = words.has(wordId(bookFrom(), cardText));
+  els.saveWord.setAttribute('aria-pressed', saved);
+  els.saveWord.lastElementChild.textContent = saved ? 'Saved' : 'Save word';
+}
+
+function toggleSavedWord() {
+  const id = wordId(bookFrom(), cardText);
+  if (words.has(id)) removeWord(id);
+  else {
+    const translated = shownTranslation();
+    putWord({
+      id, word: cardText, lang: bookFrom(), senses: cardSenses.slice(0, 3), sentence: cardSentence, book: book.title,
+      translation: translated ? { to: translation.to, text: translated } : null, added: Date.now(), box: 0, due: Date.now(), reviews: 0,
+    });
+  }
+  updateSaveWord();
+}
+
+// A translation that arrives after its word was saved is added to it.
+function addTranslationToWord(text) {
+  const word = isWord(cardText) && words.get(wordId(bookFrom(), cardText));
+  if (word && word.translation?.text !== text) putWord({ ...word, translation: { to: translation.to, text } });
+}
+
+// The sentence some text on the page is in.
+function sentenceAround(range) {
+  const doc = range.startContainer.ownerDocument;
+  for (const block of blocksOf(doc)) {
+    if (block.el && (!block.el.contains(range.startContainer) || !pdfText(block))) continue;
+    const segment = block.segments?.find(s => s.node === range.startContainer);
+    if (!segment) continue;
+    const at = segment.start + range.startOffset;
+    return (sentencesOf(block).findLast(s => s.start <= at)?.text || '').replace(/\s+/g, ' ').slice(0, 400);
+  }
+  return '';
+}
+
+/* --- Hearing a word, or a translation --- */
+
+// Said by an open-source voice you've downloaded, for English; otherwise by one of the device's
+// voices for the language. Android's web view has no voices of its own, so there the app asks
+// the system's. Without a voice for the language, there's no button.
+const ICON_SPEAKER = document.querySelector('#hear-word path').getAttribute('d'), ICON_STOP = 'M7 7h10v10H7z';
+const VOICE_CODES = { nb: ['nb', 'no'], tl: ['fil', 'tl'], he: ['he', 'iw'], id: ['id', 'in'], zh: ['zh-cn', 'zh-sg', 'zh', 'cmn'], zh_hant: ['zh-tw', 'zh-hk', 'yue'] };
+let hearing = null; // { button, stop }
+
+function deviceVoiceFor(lang) {
+  const codes = VOICE_CODES[lang] || [lang];
+  const voices = deviceVoices().map(v => ({ v, tag: v.lang.toLowerCase().replace('_', '-') }));
+  for (const code of codes) {
+    const fits = voices.filter(({ tag }) => tag === code || (!code.includes('-') && tag.startsWith(code + '-')));
+    if (fits.length) return (fits.find(({ v }) => v.default) || fits.find(({ v }) => v.localService) || fits[0]).v;
+  }
+  return null;
+}
+
+function piperVoiceReady() {
+  const chosen = voiceFor(speech.voice);
+  return chosen?.id && downloaded.has(chosen.id) ? chosen : PIPER_VOICES.find(v => downloaded.has(v.id)) || null;
+}
+
+const androidSays = new Map(); // language -> whether Android has a voice for it
+async function canHear(lang) {
+  if (lang === 'en' && piperVoiceReady()) return true;
+  if (deviceVoiceFor(lang)) return true;
+  if (!androidApp) return false;
+  if (!androidSays.has(lang)) androidSays.set(lang, androidApp('canSpeak', { lang: bcp47(lang) }).then(r => !!r.can, () => false));
+  return androidSays.get(lang);
+}
+
+// Shows a speaker button when there's a voice for the language.
+async function offerToHear(button, lang, text) {
+  button.hidden = true;
+  button.said = text && lang ? { text, lang } : null;
+  const { said } = button;
+  if (said && await canHear(lang) && button.said === said) button.hidden = false;
+}
+
+function stopHearing() {
+  if (!hearing) return;
+  const { button, stop } = hearing;
+  hearing = null;
+  stop?.();
+  button.classList.remove('on');
+  button.querySelector('path').setAttribute('d', ICON_SPEAKER);
+}
+
+async function hear(button) {
+  const again = hearing?.button === button;
+  stopHearing();
+  if (again || !button.said) return;
+  if (say.playing) pauseSaying();
+  const { text, lang } = button.said, mine = hearing = { button, stop: null };
+  button.classList.add('on');
+  button.querySelector('path').setAttribute('d', ICON_STOP);
+  const done = () => { if (hearing === mine) stopHearing(); };
+  try {
+    const voice = lang === 'en' && piperVoiceReady(), other = !voice && deviceVoiceFor(lang);
+    if (voice) {
+      const audio = new Audio(SILENCE);
+      audio.play().catch(() => {}); // while this is still a tap
+      await piper.load(voice);
+      const spoken = await piper.call({ type: 'speak', text, words: [[0, text.length]], speed: 1 });
+      if (hearing !== mine) return;
+      const url = URL.createObjectURL(wavOf(spoken));
+      audio.src = url;
+      mine.stop = () => { audio.pause(); URL.revokeObjectURL(url); };
+      audio.onended = audio.onerror = done;
+      await audio.play();
+    } else if (other) {
+      const u = new SpeechSynthesisUtterance(text);
+      u.voice = other;
+      u.lang = other.lang;
+      u.rate = 0.9;
+      u.onend = u.onerror = done;
+      mine.utterance = u;
+      mine.stop = () => window.speechSynthesis.cancel();
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(u);
+    } else {
+      mine.stop = () => androidApp('stopSpeaking').catch(() => {});
+      await androidApp('speak', { text, lang: bcp47(lang) });
+      done();
+    }
+  } catch (err) {
+    console.warn('Could not say this', err);
+    if (hearing === mine) { done(); toast('This couldn’t be said aloud.'); }
+  }
+}
+
+function hearButton(text, lang) {
+  const button = els.hearWord.cloneNode(true);
+  button.removeAttribute('id');
+  button.classList.remove('on');
+  button.querySelector('path').setAttribute('d', ICON_SPEAKER);
+  button.addEventListener('click', e => { e.stopPropagation(); hear(button); });
+  offerToHear(button, lang, text);
+  return button;
+}
+
+/* --- The My words page --- */
+
+let review = null; // the flashcards being gone through: { queue, total, known, shown }
+
+const dueWords = () => [...words.values()].filter(word => word.due <= Date.now()).sort((a, b) => a.due - b.due);
+
+function whenDue(word) {
+  const days = Math.round((startOfDay(word.due) - startOfDay()) / 864e5);
+  return word.due <= Date.now() ? 'Ready to review' : days <= 0 ? 'Back later today' : days === 1 ? 'Back tomorrow' : `Back in ${days} days`;
+}
+
+const startOfDay = (when = Date.now()) => new Date(when).setHours(0, 0, 0, 0);
+
+function meaningOf(word) {
+  const list = document.createElement('div');
+  list.className = 'word-meaning';
+  for (const [headword, pos, definition] of word.senses || []) {
+    const p = document.createElement('p');
+    const name = headword && headword.toLowerCase() !== word.word.toLowerCase() ? `${headword}, ` : '';
+    p.append(span('word-pos', `${name}${PARTS_OF_SPEECH[pos]} `), definition);
+    list.append(p);
+  }
+  if (word.translation) {
+    const p = document.createElement('p');
+    p.className = 'word-translation';
+    const text = span('', word.translation.text);
+    text.lang = bcp47(word.translation.to);
+    text.dir = 'auto';
+    p.append(text, hearButton(word.translation.text, word.translation.to), span('word-pos', languageName(word.translation.to)));
+    list.append(p);
+  }
+  return list;
+}
+
+// The sentence, with the word in it picked out.
+function sentenceOf(word) {
+  const p = document.createElement('p');
+  p.className = 'word-sentence';
+  const at = word.sentence?.toLowerCase().indexOf(word.word.toLowerCase()) ?? -1;
+  if (at < 0) p.append(word.sentence || '');
+  else p.append(word.sentence.slice(0, at), Object.assign(document.createElement('b'), { textContent: word.sentence.slice(at, at + word.word.length) }), word.sentence.slice(at + word.word.length));
+  return p;
+}
+
+function renderWords() {
+  stopHearing();
+  const panel = els.wordsPanel;
+  if (review) { renderReview(); return; }
+  if (!words.size) {
+    panel.replaceChildren(emptyNote('No words saved yet', 'While you’re reading, select a word and press Save word. It’s kept here with its meaning, its translation and the sentence it came from, to go over as flashcards.'));
+    return;
+  }
+  const due = dueWords();
+  const head = document.createElement('div');
+  head.className = 'panel-bar';
+  const start = pill(due.length ? `Review ${due.length} word${due.length === 1 ? '' : 's'}` : 'Practise them all', () => startReview(due.length ? due : [...words.values()]), !!due.length);
+  const next = Math.min(...[...words.values()].map(word => word.due));
+  head.append(span('', `${words.size} word${words.size === 1 ? '' : 's'} saved${due.length ? '' : `. ${whenDue({ due: next }).replace('Back', 'Next review')}`}`), start);
+  const list = document.createElement('ul');
+  list.className = 'word-list';
+  for (const word of [...words.values()].sort((a, b) => b.added - a.added)) {
+    const li = document.createElement('li');
+    const title = document.createElement('h3');
+    title.append(span('', word.word), hearButton(word.word, word.lang));
+    const about = document.createElement('p');
+    about.className = 'word-about';
+    about.textContent = `${word.book} · ${whenDue(word)}`;
+    const x = Object.assign(document.createElement('button'), { type: 'button', className: 'place-remove', textContent: '×', title: 'Delete this word' });
+    x.setAttribute('aria-label', `Delete “${word.word}”`);
+    x.addEventListener('click', () => { removeWord(word.id); renderWords(); });
+    li.append(title, meaningOf(word), ...(word.sentence ? [sentenceOf(word)] : []), about, x);
+    list.append(li);
+  }
+  panel.replaceChildren(head, list);
+}
+
+function startReview(list) {
+  const queue = list.map(word => word.id);
+  if (queue.length > 1 && !dueWords().length) queue.sort(() => Math.random() - .5);
+  review = { queue, total: queue.length, done: 0, known: 0, shown: false, missed: new Set() };
+  renderWords();
+}
+
+function endReview() { review = null; renderWords(); }
+
+// `knew` moves the word on to a longer wait; not knowing it starts it over, and shows it again in this round.
+function answerCard(knew) {
+  if (!review?.shown) return;
+  const word = words.get(review.queue.shift());
+  if (word) {
+    const box = !knew ? 0 : review.missed.has(word.id) ? 1 : Math.min(word.box + 1, REVIEW_DAYS.length - 1);
+    const due = new Date(startOfDay());
+    due.setDate(due.getDate() + REVIEW_DAYS[box]);
+    putWord({ ...word, box, due: knew ? due.getTime() : Date.now(), reviews: word.reviews + 1 });
+    if (knew) { review.done++; if (!review.missed.has(word.id)) review.known++; }
+    else { review.missed.add(word.id); review.queue.push(word.id); }
+  }
+  review.shown = false;
+  renderWords();
+}
+
+function showAnswer() {
+  if (!review || review.shown) return;
+  review.shown = true;
+  renderWords();
+}
+
+function renderReview() {
+  while (review.queue.length && !words.has(review.queue[0])) review.queue.shift();
+  const word = words.get(review.queue[0]);
+  const box = document.createElement('div');
+  box.className = 'flash';
+  if (!word) {
+    const title = Object.assign(document.createElement('h2'), { textContent: 'That’s all of them' });
+    const about = Object.assign(document.createElement('p'), { className: 'word-about', textContent: `You knew ${review.known} of ${review.total} the first time.` });
+    const actions = document.createElement('div');
+    actions.className = 'flash-actions';
+    actions.append(pill('Done', endReview, true));
+    box.append(title, about, actions);
+  } else {
+    const top = document.createElement('div');
+    top.className = 'flash-top';
+    const stop = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Stop' });
+    stop.addEventListener('click', endReview);
+    top.append(span('', `${review.done + 1} of ${review.total}`), stop);
+    const title = document.createElement('h2');
+    title.append(span('', word.word), hearButton(word.word, word.lang));
+    const actions = document.createElement('div');
+    actions.className = 'flash-actions';
+    if (review.shown) actions.append(pill('Didn’t know it', () => answerCard(false)), pill('Knew it', () => answerCard(true), true));
+    else actions.append(pill('Show the meaning', showAnswer, true));
+    box.append(top, title, ...(word.sentence ? [sentenceOf(word)] : []), ...(review.shown ? [meaningOf(word)] : []), actions);
+  }
+  els.wordsPanel.replaceChildren(box);
+  box.querySelector('.pill.solid')?.focus({ preventScroll: true });
+}
+
 /* ---------- Drag and drop ---------- */
 
 let dragTimer = 0;
@@ -3482,12 +5155,14 @@ function onDrop(e) {
 
 /* ---------- Your library ---------- */
 
-// The library has the books you've opened ("Reading now") and the books a scan found, on shelves
-// by folder. It's kept in this browser's IndexedDB:
+// The library has the books you've opened ("Reading now"), the free books you've downloaded, and
+// the books a scan found, on shelves by folder. It's kept in this browser's IndexedDB:
 //   books   the books you've opened: title, authors, when, and where to read the file again
 //   files   the file itself, for a book you chose to open (the last 20)
 //   found   the books the last scan found
 //   covers  a small picture of each book's cover, with its title and authors
+//   marks   each book's highlights, notes and bookmarks
+//   words   the words you've saved
 const KEEP_BOOKS = 20;
 const KEEP_FILE_BYTES = 200 * 1024 * 1024; // bigger files you choose aren't kept: open them again
 const COVER_FILE_BYTES = 80 * 1024 * 1024; // bigger books get a drawn cover
@@ -3495,10 +5170,10 @@ const COVER_FILE_BYTES = 80 * 1024 * 1024; // bigger books get a drawn cover
 const store = (() => {
   let opening = null;
   const open = () => opening ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open('book-reader', 4);
+    const req = indexedDB.open('book-reader', 5);
     req.onupgradeneeded = () => {
       const db = req.result;
-      for (const [name, options] of [['books', { keyPath: 'key' }], ['files'], ['found', { keyPath: 'id' }], ['covers'], ['voices'], ['translations']]) {
+      for (const [name, options] of [['books', { keyPath: 'key' }], ['files'], ['found', { keyPath: 'id' }], ['covers'], ['voices'], ['translations'], ['marks'], ['words', { keyPath: 'id' }]]) {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, options);
       }
     };
@@ -3526,8 +5201,18 @@ const library = {
       books.put({ key: opened.key, title: opened.title, authors: opened.authors, format: formatOf(opened), source, opened: Date.now() });
       if (!source && file.size <= KEEP_FILE_BYTES) files.put(file, opened.key); else files.delete(opened.key);
     });
-    for (const old of (await this.list()).slice(KEEP_BOOKS)) await this.remove(old.key);
+    for (const old of (await this.list()).filter(entry => !entry.free).slice(KEEP_BOOKS)) await this.remove(old.key);
   },
+  // A free book, downloaded into the library: `id` is its Project Gutenberg number.
+  async addFree(opened, file, id) {
+    const have = (await this.list()).find(entry => entry.key === opened.key);
+    const entry = { opened: 0, ...have, key: opened.key, title: opened.title, authors: opened.authors, format: formatOf(opened), free: id };
+    delete entry.source;
+    await store(['books', 'files'], 'readwrite', (books, files) => { books.put(entry); files.put(file, opened.key); });
+    return entry;
+  },
+  // Taken off Reading now, but kept with the free books.
+  setAside: entry => store(['books'], 'readwrite', books => { books.put({ ...entry, opened: 0 }); }),
   found: () => store(['found'], 'readonly', found => found.getAll()),
   setFound: items => store(['found'], 'readwrite', found => { found.clear(); items.forEach(item => found.put(item)); }),
   cover: key => store(['covers'], 'readonly', covers => covers.get(key)),
@@ -3569,7 +5254,7 @@ async function keepBook(opened, file, kept, source) {
   } catch (err) {
     console.warn('Could not keep this book in the library', err);
   }
-  if (!els.welcome.hidden) renderLibrary();
+  if (!els.welcome.hidden) renderHome();
 }
 
 /* ---------- Where books are, and reading them again ---------- */
@@ -3760,6 +5445,7 @@ const openShelves = new Set(); // shelves shown in full
 let coverUrls = [];
 
 async function renderLibrary() {
+  if (homeTab !== 'library') return;
   let recent = [], found = [], covers = new Map();
   try {
     [recent, found, covers] = await Promise.all([library.list(), sessionFound ?? library.found(), library.covers()]);
@@ -3771,6 +5457,7 @@ async function renderLibrary() {
   coverQueue.length = 0;
   coverObserver.disconnect();
 
+  if (homeTab !== 'library') return;
   els.welcome.classList.toggle('has-books', recent.length + found.length > 0);
   els.homeTools.hidden = found.length === 0;
   els.backBtn.hidden = !book;
@@ -3783,15 +5470,16 @@ async function renderLibrary() {
     && (!query || texts.some(text => text?.toLocaleLowerCase().includes(query)));
   const shelves = [];
 
-  const reading = recent.filter(entry => matches(entry.format || 'epub', entry.title, entry.authors?.join(' ')));
-  if (reading.length) {
-    shelves.push(shelf('Reading now', reading.map(entry => {
+  const wanted = recent.filter(entry => matches(entry.format || 'epub', entry.title, entry.authors?.join(' ')));
+  for (const [name, entries] of [['Reading now', wanted.filter(entry => entry.opened)], ['Free books', wanted.filter(entry => entry.free)]]) {
+    if (!entries.length) continue;
+    shelves.push(shelf(name, entries.map(entry => {
       const key = 'book:' + entry.key;
       return bookCard({
         title: entry.title, authors: entry.authors, format: entry.format || 'epub', record: covers.get(key),
         progress: positionOf(entry.key)?.progress, current: book?.key === entry.key,
-        open: () => openKept(entry), remove: async () => {
-          try { await library.remove(entry.key); } catch (err) { console.warn('Could not remove the book', err); }
+        open: () => openKept(entry), shelfName: name, remove: async () => {
+          try { await (entry.free && name === 'Reading now' ? library.setAside(entry) : library.remove(entry.key)); } catch (err) { console.warn('Could not remove the book', err); }
           renderLibrary();
         },
         coverJob: { key, read: () => (entry.source ? readSource(entry.source, entry.title, { ask: false }) : library.file(entry.key)) },
@@ -3865,7 +5553,7 @@ function shelf(folder, cards) {
 }
 
 // A book on a shelf: its cover (or one drawn from its title), title and author or size.
-function bookCard({ title, authors, format, record, meta = null, progress, current, open, remove, coverJob }) {
+function bookCard({ title, authors, format, record, meta = null, progress, current, open, remove, shelfName, coverJob }) {
   const li = document.createElement('li');
   const button = document.createElement('button');
   button.type = 'button';
@@ -3917,8 +5605,8 @@ function bookCard({ title, authors, format, record, meta = null, progress, curre
     x.type = 'button';
     x.className = 'remove-book';
     x.textContent = '×';
-    x.title = 'Remove from Reading now';
-    x.setAttribute('aria-label', `Remove “${title}” from Reading now`);
+    x.title = `Remove from ${shelfName}`;
+    x.setAttribute('aria-label', `Remove “${title}” from ${shelfName}`);
     x.addEventListener('click', remove);
     li.append(x);
   }
@@ -3965,6 +5653,198 @@ async function makeCovers() {
   makingCovers = false;
 }
 
+/* ---------- The library's pages ---------- */
+
+// The library has your books, your words, free books to download, and how much you've read.
+let homeTab = 'library';
+
+function openHomeTab(name) {
+  homeTab = name;
+  els.welcome.dataset.tab = name;
+  for (const tab of els.homeTabs) {
+    if (tab.dataset.tab === name) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current');
+  }
+  els.wordsPanel.hidden = name !== 'words';
+  els.freePanel.hidden = name !== 'free';
+  els.statsPanel.hidden = name !== 'stats';
+  els.welcomeError.textContent = '';
+  stopHearing();
+  if (name !== 'words') review = null;
+  renderHome();
+}
+
+function renderHome() {
+  if (homeTab === 'library') { renderLibrary(); return; }
+  els.welcome.classList.add('has-books');
+  els.backBtn.hidden = !book;
+  if (homeTab === 'words') renderWords();
+  if (homeTab === 'free') renderFreeBooks();
+  if (homeTab === 'stats') renderStats();
+}
+
+function pill(label, onClick, solid = false) {
+  const button = Object.assign(document.createElement('button'), { type: 'button', className: solid ? 'pill solid' : 'pill', textContent: label });
+  button.addEventListener('click', onClick);
+  return button;
+}
+
+function emptyNote(title, text) {
+  const div = document.createElement('div');
+  div.className = 'empty-note';
+  div.append(Object.assign(document.createElement('h2'), { textContent: title }), Object.assign(document.createElement('p'), { textContent: text }));
+  return div;
+}
+
+/* ---------- Free books ---------- */
+
+// Project Gutenberg's books, found through Gutendex, an open catalogue of them. The apps
+// download a book straight into the library. Gutenberg's server doesn't let web pages do that,
+// so on the web the button downloads the file, to open like any other.
+const GUTENDEX = 'https://gutendex.com/books/';
+const FREE_TOPICS = [['', 'Popular'], ['adventure', 'Adventure'], ['mystery', 'Mystery'], ['science fiction', 'Science fiction'], ['love stories', 'Love stories'],
+  ['children', 'Children’s'], ['horror', 'Horror'], ['humor', 'Humour'], ['short stories', 'Short stories'], ['history', 'History'], ['philosophy', 'Philosophy'], ['poetry', 'Poetry']];
+const FREE_LANGUAGES = ['en', 'fr', 'de', 'es', 'it', 'pt', 'nl', 'fi', 'sv', 'da', 'hu', 'el', 'la', 'eo', 'zh', 'ja', 'tl'];
+const free = { query: '', topic: '', lang: 'en', books: [], next: null, state: 'new', run: 0 };
+const freeDownloads = new Map(); // Gutenberg number -> { progress, error }
+const freeCards = new Map(); // Gutenberg number -> what redraws its button
+let freeHere = new Map(); // Gutenberg number -> its entry in the library
+
+const httpsOf = url => url.replace(/^http:/, 'https:');
+// "Austen, Jane" → "Jane Austen"
+const nameInOrder = name => { const [last, first, ...more] = name.split(', '); return first && !more.length ? `${first.replace(/\s*\(.*\)$/, '')} ${last}` : name; };
+
+async function findFree(more = false) {
+  const run = ++free.run;
+  const url = new URL(GUTENDEX);
+  if (free.query) url.searchParams.set('search', free.query); else if (free.topic) url.searchParams.set('topic', free.topic);
+  if (free.lang) url.searchParams.set('languages', free.lang);
+  url.searchParams.set('mime_type', 'application/epub');
+  free.state = 'loading';
+  if (!more) { free.books = []; free.next = null; }
+  drawFree();
+  try {
+    const response = await fetch(more ? httpsOf(free.next) : url.href);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    if (run !== free.run) return;
+    const seen = new Set(free.books.map(b => b.id));
+    free.books.push(...data.results.filter(b => b.formats?.['application/epub+zip'] && !seen.has(b.id)).map(b => ({
+      id: b.id, title: b.title, authors: (b.authors || []).map(a => nameInOrder(a.name)), epub: httpsOf(b.formats['application/epub+zip']),
+      cover: b.formats['image/jpeg'] ? httpsOf(b.formats['image/jpeg']) : '',
+    })));
+    free.next = data.next;
+    free.state = 'ready';
+  } catch (err) {
+    if (run !== free.run) return;
+    console.warn('Could not reach the catalogue', err);
+    free.state = 'failed';
+  }
+  drawFree();
+}
+
+function renderFreeBooks() {
+  const panel = els.freePanel;
+  if (!panel.childElementCount) {
+    const tools = document.createElement('div');
+    tools.className = 'free-tools';
+    const search = Object.assign(document.createElement('input'), { type: 'search', className: 'search', id: 'free-search', placeholder: 'Title or author', autocomplete: 'off' });
+    search.setAttribute('aria-label', 'Search free books');
+    let timer = 0;
+    const go = () => { clearTimeout(timer); const q = search.value.trim(); if (q !== free.query) { free.query = q; drawTopics(); findFree(); } };
+    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(go, 600); });
+    search.addEventListener('keydown', e => { if (e.key === 'Enter') { go(); search.blur(); } });
+    const language = document.createElement('select');
+    language.className = 'pill';
+    language.setAttribute('aria-label', 'Language');
+    language.append(...FREE_LANGUAGES.map(code => new Option(languageName(code), code)), new Option('Any language', ''));
+    language.addEventListener('change', () => { free.lang = language.value; findFree(); });
+    tools.append(search, language);
+    const topics = document.createElement('div');
+    topics.className = 'free-topics';
+    topics.append(...FREE_TOPICS.map(([topic, label]) => {
+      const button = pill(label, () => { free.topic = topic; free.query = search.value = ''; drawTopics(); findFree(); });
+      button.dataset.topic = topic;
+      return button;
+    }));
+    const drawTopics = () => { for (const b of topics.children) b.setAttribute('aria-pressed', !free.query && b.dataset.topic === free.topic); };
+    drawTopics();
+    const about = Object.assign(document.createElement('p'), { className: 'free-about' });
+    about.textContent = canDownloadModels()
+      ? 'From Project Gutenberg. These books are out of copyright in the United States; elsewhere, check the law where you are.'
+      : 'From Project Gutenberg. Download a book, then open it with “Open a file”. In the apps, books go straight into your library. They’re out of copyright in the United States; elsewhere, check the law where you are.';
+    panel.append(tools, topics, about, Object.assign(document.createElement('ul'), { className: 'free-list', id: 'free-list' }),
+      Object.assign(document.createElement('p'), { className: 'free-status', id: 'free-status' }));
+    $('free-status').setAttribute('role', 'status');
+  }
+  library.list().then(all => { freeHere = new Map(all.filter(entry => entry.free).map(entry => [entry.free, entry])); for (const draw of freeCards.values()) draw(); }, () => {});
+  if (free.state === 'new') findFree();
+}
+
+function drawFree() {
+  const list = $('free-list'), status = $('free-status');
+  if (!list) return;
+  if (!free.books.length) { list.replaceChildren(); freeCards.clear(); }
+  list.append(...free.books.slice(list.childElementCount).map(freeCard));
+  if (free.state === 'loading') status.replaceChildren(free.books.length ? 'Loading more…' : 'Looking for books…');
+  else if (free.state === 'failed') status.replaceChildren('The list of books couldn’t be loaded. Check the internet connection. ', pill('Try again', () => findFree(!!free.next)));
+  else if (!free.books.length) status.replaceChildren('No books match.');
+  else status.replaceChildren(...(free.next ? [pill('Show more', () => findFree(true))] : []));
+}
+
+function freeCard(item) {
+  const li = document.createElement('li');
+  const cover = span('cover');
+  const art = () => {
+    const drawn = span('cover-art', item.title);
+    drawn.style.setProperty('--hue', item.id * 47 % 360);
+    cover.replaceChildren(drawn);
+  };
+  if (item.cover) {
+    const img = Object.assign(new Image(), { alt: '', loading: 'lazy', decoding: 'async', src: item.cover });
+    img.addEventListener('error', art);
+    cover.append(img);
+  } else art();
+  const text = document.createElement('div');
+  text.append(span('free-title', item.title), span('free-author', item.authors.join(', ') || 'Unknown'));
+  const action = document.createElement('div');
+  const draw = () => {
+    const d = freeDownloads.get(item.id), entry = freeHere.get(item.id);
+    if (entry) action.replaceChildren(pill('Read', () => openKept(entry), true));
+    else if (d && !d.error) action.replaceChildren(Object.assign(pill(d.progress ? `Downloading ${Math.round(d.progress * 100)}%` : 'Downloading…', () => {}), { disabled: true }));
+    else if (canDownloadModels()) action.replaceChildren(pill(d?.error ? 'Try again' : 'Download', () => getFree(item)), ...(d?.error ? [span('free-error', d.error)] : []));
+    else action.replaceChildren(Object.assign(document.createElement('a'), { className: 'pill', href: item.epub, target: '_blank', rel: 'noopener noreferrer', textContent: 'Download' }));
+  };
+  freeCards.set(item.id, draw);
+  draw();
+  text.append(action);
+  li.append(cover, text);
+  return li;
+}
+
+async function getFree(item) {
+  const d = { progress: 0, error: '' };
+  freeDownloads.set(item.id, d);
+  const draw = () => freeCards.get(item.id)?.();
+  draw();
+  try {
+    const blob = await fetchWithProgress(item.epub, undefined, p => { const before = Math.round(d.progress * 100); d.progress = p; if (Math.round(p * 100) !== before) draw(); });
+    const file = new File([blob], `${item.title.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80)}.epub`, { type: 'application/epub+zip' });
+    const opened = await openBook(file);
+    try {
+      freeHere.set(item.id, await library.addFree(opened, file, item.id));
+      const key = 'book:' + opened.key;
+      if (!(await library.cover(key))?.cover) await library.setCover(key, await describe(opened));
+    } finally { opened.destroy(); }
+    navigator.storage?.persist?.().catch(() => {});
+    freeDownloads.delete(item.id);
+    toast(`“${item.title}” is in your library.`);
+  } catch (err) {
+    console.warn('Could not download the book', err);
+    d.error = err instanceof ReaderError ? `It couldn’t be opened: ${err.message}` : 'It couldn’t be downloaded.';
+  }
+  draw();
+}
+
 /* ---------- Opening books from the library ---------- */
 
 function libraryError(message) {
@@ -4007,6 +5887,7 @@ async function openFound(item) {
 
 // Back to the library from a book, and on to the book again.
 function showLibrary() {
+  countTime();
   closePlayer();
   savePosition();
   hideDefinition(true);
@@ -4014,7 +5895,7 @@ function showLibrary() {
   els.reader.hidden = true;
   els.welcome.hidden = false;
   els.welcomeError.textContent = '';
-  renderLibrary();
+  renderHome();
   els.backBtn.focus({ preventScroll: true });
 }
 
@@ -4022,6 +5903,8 @@ function showReader() {
   if (!book) return;
   els.welcome.hidden = true;
   els.reader.hidden = false;
+  lastCount = Date.now();
+  active();
   relayout();
   repaginate(); // if it was measuring when the reader was put away
   frame.contentWindow?.focus();
@@ -4031,7 +5914,7 @@ function showReader() {
 async function reopenLastBook() {
   let last = null;
   try { [last] = await library.list(); } catch {}
-  if (last && !book && !busy) await openKept(last, { ask: false });
+  if (last?.opened && !book && !busy) await openKept(last, { ask: false });
   if (!book) renderLibrary();
 }
 
@@ -4052,6 +5935,18 @@ els.saySpeed.addEventListener('click', () => {
   updatePlayer();
   if (say.playing) startSaying(say.cursor); // the sentence again, at the new speed
 });
+for (const option of els.sleepOptions) {
+  option.addEventListener('click', () => {
+    const { sleep } = option.dataset;
+    setSleep(sleep === '' ? null : sleep === 'chapter' ? sleep : Number(sleep));
+    els.sleepMenu.hidePopover();
+  });
+}
+updateSleep();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) finishFlip(); // pages aren't drawn out of sight, so a turn wouldn't end
+  if (say.playing) keepAwake(true);
+});
 els.voices.addEventListener('toggle', e => { if (e.newState === 'open') renderVoices(); else stopSample(); });
 window.speechSynthesis?.addEventListener?.('voiceschanged', () => {
   updatePlayer();
@@ -4059,7 +5954,11 @@ window.speechSynthesis?.addEventListener?.('voiceschanged', () => {
 });
 refreshDownloaded();
 updatePlayer();
-els.translateBtn.addEventListener('click', openLanguages);
+els.translateBtn.addEventListener('click', () => {
+  if (cardMode !== 'mark' || !translation.to) { openLanguages(); return; }
+  markTranslating = true;
+  refreshCard();
+});
 els.translationLang.addEventListener('click', openLanguages);
 els.languagesSearch.addEventListener('input', renderLanguages);
 els.languagesSearch.addEventListener('keydown', e => {
@@ -4068,6 +5967,12 @@ els.languagesSearch.addEventListener('keydown', e => {
   els.languageList.querySelector('.voice-pick')?.click(); // the first match
 });
 refreshDownloadedPairs();
+for (const tab of els.homeTabs) tab.addEventListener('click', () => openHomeTab(tab.dataset.tab));
+els.freeFirst.addEventListener('click', () => openHomeTab('free'));
+els.where.addEventListener('click', nextWhere);
+for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, active, { passive: true });
+setInterval(countTime, 15000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) countTime(true); else { lastCount = Date.now(); active(); } });
 els.backBtn.addEventListener('click', showReader);
 for (const button of document.querySelectorAll('.scan-btn')) {
   button.hidden = !scanner;
@@ -4089,14 +5994,46 @@ els.fileInput.addEventListener('change', () => {
   openFile(els.fileInput.files[0]);
   els.fileInput.value = '';
 });
-els.tocBtn.addEventListener('click', () => setToc(!tocOpen));
+els.tocBtn.addEventListener('click', () => setToc(!tocOpen, 'contents'));
+els.findBtn.addEventListener('click', () => setToc(true, 'find'));
+els.bookmarkBtn.addEventListener('click', toggleBookmark);
+for (const tab of els.drawerTabs) tab.addEventListener('click', () => { openPanel(tab.dataset.panel); if (tab.dataset.panel === 'find') els.findInput.focus(); });
+els.notesExport.addEventListener('click', () => sendText(`${book.title}: notes`, notesAsText()));
+els.findInput.addEventListener('input', () => {
+  clearTimeout(findTimer);
+  findTimer = setTimeout(() => { if (els.findInput.value !== findQuery) searchBook(els.findInput.value); }, 250);
+});
+els.findInput.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  clearTimeout(findTimer);
+  if (els.findInput.value !== findQuery) searchBook(els.findInput.value);
+  if (matchMedia('(pointer: coarse)').matches) els.findInput.blur(); // puts the keyboard away, to see the results
+});
+for (const dot of els.markDots) {
+  dot.addEventListener('click', () => {
+    const { color } = dot.dataset;
+    if (cardMode === 'mark') { cardMark.color = color; setMarkColor(color); updateCardTools(); marksChanged(); }
+    else if (addHighlight(color)) hideDefinition();
+  });
+}
+els.markNoteBtn.addEventListener('click', () => { const mark = addHighlight(markColor); if (mark) openMark(mark, true); });
+els.markNote.addEventListener('input', () => { clearTimeout(noteTimer); noteTimer = setTimeout(saveNote, 600); });
+els.markNote.addEventListener('blur', saveNote);
+els.markDelete.addEventListener('click', () => { const mark = cardMark; cardMark = null; hideDefinition(); if (mark) removeMark(mark); });
+els.copyBtn.addEventListener('click', () => copyText(cardText));
+els.saveWord.addEventListener('click', toggleSavedWord);
+els.hearWord.addEventListener('click', () => hear(els.hearWord));
+els.hearTranslation.addEventListener('click', () => hear(els.hearTranslation));
+// Once the keyboard is away, the page is laid out again if the window did change.
+document.addEventListener('focusout', () => setTimeout(() => { if (!els.reader.hidden) relayout(); }, 400));
+loadWords();
 els.defineClose.addEventListener('click', () => { hideDefinition(true); frame.contentWindow?.focus(); });
 els.scrim.addEventListener('click', () => setToc(false));
 els.prev.addEventListener('click', () => goChapter(-1));
 els.next.addEventListener('click', () => goChapter(1));
 els.smaller.addEventListener('click', () => { settings.size = Math.max(MIN_SIZE, settings.size - 10); applySettings(); });
 els.larger.addEventListener('click', () => { settings.size = Math.min(MAX_SIZE, settings.size + 10); applySettings(); });
-for (const input of document.querySelectorAll('input[name="theme"], input[name="font"], input[name="pages"]')) {
+for (const input of els.settingInputs) {
   input.addEventListener('change', () => { settings[input.name] = input.value; applySettings(); });
 }
 document.addEventListener('keydown', onKey);

@@ -2,20 +2,27 @@
 
 A simple web page for reading EPUB books and PDFs: https://rakgowda.github.io/book-reader/
 
-Open the page, then drop an `.epub` or `.pdf` file onto it or click **Choose a file**. The book is read entirely in your browser; nothing is uploaded.
+Open the page, then drop an `.epub` or `.pdf` file onto it or click **Choose a file**. The book is read entirely in your browser; nothing is uploaded. Your places, highlights, words and stats are kept in this browser too (or in the app).
 
 - Book-like pages: one page, or two side by side when the window is wide enough (choose under **Aa**)
 - Pages flip over like a book's when you turn them or change chapter (no animation if your system is set to reduce motion)
 - Page numbers through the whole book (worked out in the background, for the current page and text size), a contents drawer, previous/next chapter by the book's contents, and a progress bar
 - Each chapter starts on a new page, even in books converted without their page breaks
-- Text size, page colour (light, sepia, night) and font settings
+- Text size, page colour (light, sepia, night), font, line spacing, margins and text alignment (under **Aa**). When you change them, the page keeps the words you were reading
+- **Highlights and notes**: select some text and press a colour, or **Note** to write something about it. Press a highlight to change its colour, edit its note or delete it. The ribbon in the top bar bookmarks the page. They're all listed by chapter under **Notes** in the drawer, and **Export** saves them as a text file (on a phone, shares them)
+- **Search** the book with the magnifying glass, **Ctrl+F** / **⌘F**, or **Search** in the drawer. Capitals and accents don't matter ("cafe" finds "café")
 - A library, with your books on shelves: **Reading now** (the books you've opened, with how far you've read), then a shelf for each folder a scan found books in. Covers are taken from the books (a PDF's first page); a book without one gets a cover drawn from its title. Show only EPUBs or PDFs, or search by title or author. **Library** in the reader takes you there, and **Back to the book** returns you to your page
 - **Scan for books**: the apps look through the device for every EPUB and PDF (see [Apps](#apps)); on the web, **Scan a folder** looks through a folder you choose (Chrome and Edge remember it; other desktop browsers until the page is closed)
 - Remembers your page in each book: the book you were reading opens again when you come back. A book found by a scan is read from where it is; one you open with **Open a file** is kept in this browser (the last 20)
 - PDFs read like the books: page by page, two side by side on a wide screen, with the same page flip, page numbers, the PDF's bookmarks as contents, its text selectable for the dictionary, and its pages shown light on dark at night
 - A dictionary: select a word (double-click, or press and hold on a touch screen) and its meaning shows on a card, with an example. It finds the word from other forms too ("went", "running", "mice", "gave up"), and links to Wiktionary for more
 - **Translate**: select a sentence or more, and its translation shows on a card; a word you select shows its translation under its meaning. Choose from more than 50 languages, among them Hindi, Kannada, Tamil, Telugu, Malayalam, Marathi, Bengali, Gujarati, Urdu, Arabic, Chinese, Japanese, Korean, Spanish, French and German. In the apps, translations are made on the device by Mozilla's open-source Firefox Translations: each language downloads once, then translates offline. See [Translation](#translation)
+- **My words**: **Save word** on the card keeps a word with its meaning, its translation and the sentence it came from. The library's **My words** page lists them, and shows them as flashcards: a word you know comes back after 1, 3, 7, 14, 30, then 90 days
+- Hear a word or a translation with the speaker on the card, where the device has a voice for the language
 - **Read aloud**: press the headphones in the top bar, and the book is read to you from the page you're on, with the sentence and the word being said highlighted. The pages turn as it reads, and it carries on into the next chapter. Pause, skip a sentence back or on, change the speed (0.75× to 2×), or turn the page to have it read from there. Choose from 14 open-source voices (American and British English, women's and men's, from [Piper](https://github.com/rhasspy/piper)), each downloaded once and then read offline, or from your device's own voices where it has them. See [Reading aloud](#reading-aloud)
+- **Sleep timer** (the moon in the player): stops reading after 15 to 60 minutes, or at the end of the chapter
+- **Free books**: browse and search [Project Gutenberg](https://www.gutenberg.org/)'s books in the library. The apps download them straight into it; on the web, download the file, then open it. See [Free books](#free-books)
+- **Reading stats**: time read each day, your streak of days in a row, and time spent on each book. Press the page number at the bottom of the reader to see the time left in the chapter, then in the book; it's worked out from how fast you read
 - Turn pages with **←** / **→** (or **↑** / **↓**, **Page Up** / **Page Down**, **Space**), the mouse wheel or trackpad, a click in the page margin, or a swipe or tap on the page edge on a touch screen
 
 The page is a single `index.html`, plus the dictionary's files in `dictionary/`, the PDF reader, [pdf.js](https://mozilla.github.io/pdf.js/), in `pdfjs/`, the voice code for reading aloud in `speech/`, and the translation engine in `translate/`. You can also open it straight from disk, but then the dictionary and PDFs don't work (browsers don't let a page read files next to it). It needs a recent browser (Chrome/Edge 103+, Firefox 113+, Safari 16.4+). DRM-protected books can't be opened.
@@ -50,7 +57,7 @@ You need [Node.js](https://nodejs.org/) 24 or later. Run `npm install` once, the
 | `npm run ios` | open the iOS app in Xcode (on a Mac), to run or build it |
 | `npm run sync` | copy a changed `index.html`, dictionary and PDF reader into the iOS and Android apps |
 
-The app projects add a small plugin each that lists the books on the device: `android/app/src/main/java/io/github/rakgowda/bookreader/BookFilesPlugin.java` and `ios/App/App/BookFilesPlugin.swift`.
+The app projects add a small plugin each that lists the books on the device: `android/app/src/main/java/io/github/rakgowda/bookreader/BookFilesPlugin.java` and `ios/App/App/BookFilesPlugin.swift`. The Android app has two more classes there: `ReaderPlugin.java` (the system's voices, for saying a word, and sharing) and `ReadingService.java` (reading aloud with the screen off).
 
 The app icon and launch screens are drawn in `assets/` (and `electron/icon.png` for desktop). After changing them, run `npx @capacitor/assets generate --iconBackgroundColor '#2b4c7e' --iconBackgroundColorDark '#2b4c7e' --splashBackgroundColor '#fcfcfa' --splashBackgroundColorDark '#17191d'`.
 
@@ -75,6 +82,12 @@ The voices run on the device, in a background worker (`speech/piper.js`):
 
 A sentence is made a little ahead of when it's needed, so there's no gap between them. The open-source voices speak English. For a book in another language, the voice list puts your device's voices for that language first. Your device's voices (the Web Speech API) are on most desktop browsers, Safari and iPhones and iPads, but not in the Android app, whose web view doesn't have them.
 
+Reading goes on with the screen off or another app in front. The lock screen, headphones and media keys can pause it and go a sentence back or on:
+- In browsers, the desktop app and the iPhone app, this is the web's Media Session API. The iPhone app has the *audio* background mode for it.
+- On Android, whose web view has no such API, the app runs a foreground service with a media notification.
+
+This is for the open-source voices. A device's own voices may stop when the screen is off, as the system decides.
+
 Highlighting the words needs Chrome or Edge 105+, Safari 17.2+ or Firefox 140+. In older browsers the book is still read aloud, without the highlight.
 
 Licences, in `speech/NOTICE`:
@@ -84,9 +97,13 @@ Licences, in `speech/NOTICE`:
 
 To update them, change the `onnxruntime-web` or `phonemizer` version in `package.json`, run `npm install`, then `node scripts/copy-speech.mjs`.
 
+## Free books
+
+The list comes from [Gutendex](https://gutendex.com/), an open catalogue of Project Gutenberg's books, and the covers and EPUB files from Project Gutenberg itself. Its server doesn't let other web pages download its files, so on the web the **Download** button saves the file as any link does. The desktop app is allowed to download them, and the phone apps do it through the app rather than the web view. The books are out of copyright in the United States; elsewhere, check the law where you are.
+
 ## Translation
 
-Select a word, and its translation shows under its meaning, once you've chosen a language (**Translate** at the foot of the card). Select more than three words, and the card shows the translation. In a book that isn't in English, any selection is translated. To change the language, press the language's name on the card.
+Select a word, and its translation shows under its meaning, once you've chosen a language (**Translate** at the foot of the card). Select more than three words, and the card shows only the translation. In a book that isn't in English, any selection is translated. To change the language, press the language's name on the card.
 
 **In the apps (Android, iPhone and iPad, desktop):**
 - Translations are made on the device by [Bergamot](https://github.com/browsermt/bergamot-translator), the open-source engine Firefox translates with. It runs [Mozilla's language models](https://github.com/mozilla/translations).

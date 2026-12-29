@@ -1,8 +1,11 @@
-import UIKit
+import AVFoundation
 import Capacitor
+import UIKit
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // A book read aloud is heard with the ringer switched off, and goes on with the screen locked.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         return true
     }
 
