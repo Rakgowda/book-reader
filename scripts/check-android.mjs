@@ -147,8 +147,17 @@ await part('Reading aloud', async () => {
   check('the next button skips a sentence', later(before, after), [before, after]);
   await press('previous');
   check('the previous button goes back', JSON.stringify(await place()) === JSON.stringify(before), [after, await place()]);
-  await press('play', 5000);
-  check('the play button goes on, the screen still off', await run('return say.playing && !piper.sound.paused && piper.sound.currentTime > 0') && playing(), [state(), await run('return document.hidden')]);
+  before = await place();
+  let pressed = Date.now();
+  await press('play', 0);
+  check('the play button goes on', await until('say.playing && !piper.sound.paused && piper.sound.currentTime > 0.05', 30) && playing(), [`sound after ${Date.now() - pressed} ms`, state()]);
+  await wait(20000);
+  after = await place();
+  check('and it reads on, the screen still off', later(before, after) && await run('return document.hidden'), [before, after]);
+  await press('pause');
+  pressed = Date.now();
+  await press('play', 0);
+  check('pausing and going on without skipping', await until('say.playing && !piper.sound.paused && piper.sound.currentTime > 0.05', 30), `sound after ${Date.now() - pressed} ms`);
 
   shell('input keyevent KEYCODE_WAKEUP');
   await wait(2000);
