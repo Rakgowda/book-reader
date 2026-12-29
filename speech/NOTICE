@@ -1,0 +1,16 @@
+The voice code in this folder:
+
+piper.js            this app's own code: runs Piper voices (https://github.com/rhasspy/piper)
+ort/                ONNX Runtime Web 1.31.1, MIT License (ort/LICENSE)
+                    https://github.com/microsoft/onnxruntime
+phonemizer.js       phonemizer 1.2.1, Apache License 2.0 (phonemizer-LICENSE)
+                    https://github.com/xenova/phonemizer
+                    It contains eSpeak NG compiled to WebAssembly, with its English data.
+                    eSpeak NG is free software under the GNU General Public License,
+                    version 3 or later (espeak-ng-COPYING). Its source code is at
+                    https://github.com/espeak-ng/espeak-ng and the build used here at
+                    https://github.com/xenova/phonemizer
+
+The voices themselves aren't in this folder: they're downloaded from
+https://huggingface.co/rhasspy/piper-voices when you choose one, each under the licence in
+its MODEL_CARD there.

@@ -25,7 +25,9 @@
     "@capacitor/ios": "^9.2.1",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
-    "pdfjs-dist": "6.5.438"
+    "onnxruntime-web": "1.31.1",
+    "pdfjs-dist": "6.5.438",
+    "phonemizer": "1.2.1"
   },
   "build": {
     "appId": "io.github.rakgowda.bookreader",
@@ -38,6 +40,7 @@
       "index.html",
       "dictionary/**",
       "pdfjs/**",
+      "speech/**",
       "electron/**",
       "package.json"
     ],

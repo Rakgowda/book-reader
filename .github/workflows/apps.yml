@@ -11,6 +11,7 @@ on:
       - index.html
       - dictionary/**
       - pdfjs/**
+      - speech/**
       - electron/**
       - android/**
       - ios/**

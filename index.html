@@ -128,6 +128,57 @@
   .page-no, .percent { font-size: .8rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
   @media (max-width: 520px) { .wide { display: none; } }
 
+  /* Reading aloud: the player floats over the page's bottom margin; the voices list opens above it. */
+  .tool svg { display: block; width: 1.15rem; height: 1.15rem; fill: currentColor; }
+  .tool[aria-pressed="true"] { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .player {
+    position: absolute; left: .5rem; right: .5rem; bottom: .3rem; z-index: 2; width: fit-content; max-width: calc(100% - 1rem); margin: 0 auto;
+    display: grid; justify-items: center; padding: .15rem; border: 1px solid var(--rule); border-radius: 1.35rem;
+    background: color-mix(in srgb, var(--paper) 92%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    box-shadow: 0 .75rem 1.75rem -1rem var(--shadow);
+  }
+  .player-status { margin: .3rem .9rem .1rem; font-size: .78rem; line-height: 1.3; color: var(--muted); text-align: center; }
+  .player-status:empty { display: none; }
+  .player-status.bad { color: var(--danger); }
+  .player-controls { display: flex; align-items: center; gap: .05rem; min-width: 0; }
+  .player button {
+    display: grid; place-items: center; height: 2.2rem; min-width: 2.2rem; padding: 0 .5rem; border: 0; border-radius: 1.1rem;
+    background: none; color: var(--ink); font-size: .85rem; white-space: nowrap;
+  }
+  .player button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .player button:disabled { opacity: .4; cursor: default; }
+  .player button.play { background: var(--ink); color: var(--paper); margin: 0 .1rem; }
+  .player svg { width: 1.05rem; height: 1.05rem; fill: currentColor; }
+  .player .speed { min-width: 3.1rem; font-variant-numeric: tabular-nums; }
+  .player .voice-btn { display: block; max-width: 9.5rem; overflow: hidden; text-overflow: ellipsis; line-height: 2.2rem; }
+  .player .voice-btn::after { content: "▾"; margin-left: .3em; font-size: .7em; opacity: .7; }
+  .player .sep { width: 1px; height: 1.3rem; margin: 0 .2rem; background: var(--rule); }
+  @media (max-width: 420px) { .player .voice-btn { max-width: 6.5rem; } .player .sep { display: none; } }
+  .voices {
+    position: fixed; inset: auto auto calc(var(--bar) + var(--inset-bottom) + 4.9rem) 50%; transform: translateX(-50%); margin: 0;
+    width: min(25rem, calc(100vw - 1.5rem)); max-height: min(34rem, calc(100vh - 2 * var(--bar) - 7rem)); overflow-y: auto;
+    padding: .9rem 0 .5rem; border: 1px solid var(--rule); border-radius: 12px; background: var(--paper); color: var(--ink);
+    box-shadow: 0 1.25rem 2.5rem -1.25rem var(--shadow); overscroll-behavior: contain;
+  }
+  .voices h2 { margin: 0 1rem .25rem; font: 400 1.25rem var(--serif); }
+  .voices-note { margin: 0 1rem .4rem; font-size: .8rem; line-height: 1.45; color: var(--muted); }
+  .voice-group { margin: .8rem 1rem .25rem; font-size: .7rem; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .voice { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; margin: 0 .4rem; border-radius: 8px; }
+  .voice[aria-current] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .voice-pick { display: grid; min-width: 0; padding: .45rem .6rem; border: 0; border-radius: 8px; background: none; text-align: left; }
+  .voice-pick:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  .voice-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+  .voice[aria-current] .voice-name::after { content: " ✓"; color: var(--accent); }
+  .voice-about { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .76rem; color: var(--muted); }
+  .voice-state { padding: 0 .3rem; font-size: .74rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .voice-sample, .voice-remove {
+    display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted);
+  }
+  .voice-sample:hover, .voice-remove:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .voice-sample svg { width: .9rem; height: .9rem; fill: currentColor; }
+  .voice-remove { font-size: 1.05rem; }
+  .voices-none { margin: .2rem 1rem; font-size: .82rem; color: var(--muted); }
+
   /* Contents drawer */
   .toc {
     position: absolute; inset: 0 auto 0 0; z-index: 3; width: min(22rem, 88vw);
@@ -380,6 +431,7 @@
     </div>
     <div class="running-head"><span class="book-title" id="book-title"></span><span class="book-author" id="book-author"></span></div>
     <div class="side end">
+      <button class="tool" id="listen-btn" type="button" aria-pressed="false" aria-label="Read aloud" title="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h1.2a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1H5v-1a7 7 0 0 1 14 0v1h-2.2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1H18a3 3 0 0 0 3-3v-6a9 9 0 0 0-9-9Z"/></svg></button>
       <button class="tool" type="button" popovertarget="display" aria-label="Display settings"><span class="aa-icon" aria-hidden="true">Aa</span></button>
       <button class="tool" id="library-btn" type="button">Library</button>
     </div>
@@ -404,6 +456,18 @@
       <div id="define-body"></div>
       <div class="define-foot"><span>WordNet 3.1</span><a id="define-more" target="_blank" rel="noopener noreferrer">More on Wiktionary</a></div>
     </section>
+    <div class="player" id="player" role="region" aria-label="Read aloud" hidden>
+      <p class="player-status" id="say-status" role="status"></p>
+      <div class="player-controls">
+        <button id="say-back" type="button" aria-label="Previous sentence" title="Previous sentence"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.2v14H6zM19 5.6v12.8L9.4 12z"/></svg></button>
+        <button class="play" id="say-play" type="button" aria-label="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="say-icon" d="M8 5.5v13l11-6.5z"/></svg></button>
+        <button id="say-next" type="button" aria-label="Next sentence" title="Next sentence"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 5H18v14h-2.2zM5 5.6v12.8L14.6 12z"/></svg></button>
+        <span class="sep" aria-hidden="true"></span>
+        <button class="speed" id="say-speed" type="button" aria-label="Reading speed" title="Reading speed">1×</button>
+        <button class="voice-btn" id="say-voice" type="button" popovertarget="voices" aria-label="Voice">Voice</button>
+        <button id="say-close" type="button" aria-label="Stop reading aloud" title="Stop reading aloud">×</button>
+      </div>
+    </div>
     <div class="scrim" id="scrim"></div>
     <nav class="toc" id="toc" aria-labelledby="toc-heading">
       <h2 id="toc-heading">Contents</h2>
@@ -452,6 +516,12 @@
     </div>
     <p class="setting-note" id="pages-note" hidden>Two pages need a wider window.</p>
   </fieldset>
+</div>
+
+<div class="voices" id="voices" popover aria-labelledby="voices-title">
+  <h2 id="voices-title">Voices</h2>
+  <p class="voices-note" id="voices-note"></p>
+  <div id="voice-list"></div>
 </div>
 
 <div class="drop-overlay" id="drop-overlay" hidden><span>Drop to open this book</span></div>
@@ -638,6 +708,7 @@ class Book {
 
     this.title = textOf(byTag(metadata, 'title')) || this.fileName.replace(/\.epub$/i, '');
     this.authors = metadata ? [...metadata.getElementsByTagNameNS('*', 'creator')].map(textOf).filter(Boolean) : [];
+    this.language = textOf(byTag(metadata, 'language')) || '';
     const uid = opf.documentElement.getAttribute('unique-identifier');
     const ids = metadata ? [...metadata.getElementsByTagNameNS('*', 'identifier')] : [];
     const identifier = textOf(ids.find(el => el.getAttribute('id') === uid) || ids[0]);
@@ -977,6 +1048,7 @@ class PdfBook {
     this.title = title && !/^(untitled|microsoft (word|powerpoint)\b|.*\.(docx?|pptx?|pdf|indd|tex|dvi|qxd)$)/i.test(title)
       ? title : this.fileName.replace(/\.pdf$/i, '').replace(/_/g, ' ');
     this.authors = author ? [author] : [];
+    this.language = typeof info.Language === 'string' ? info.Language : '';
     this.key = 'pdf:' + (pdf.fingerprints?.find(Boolean) || this.fileName);
     this.storageKey = 'reader:position:' + this.key;
 
@@ -1137,6 +1209,7 @@ class PdfBook {
             + `transform:${angle ? `rotate(${angle.toFixed(4)}rad) ` : ''}scaleX(${stretch.toFixed(4)})">${escapeHtml(item.str)}</span>`;
         }
       }
+      else if (item.str) html += ' '; // the space between two words, for reading aloud and copying
       if (item.hasEOL) html += '<br>';
     }
     return html;
@@ -1249,6 +1322,9 @@ function readerCss() {
       ? `body :not(a, a *) { color: inherit !important; background-color: transparent !important; border-color: ${v('--rule')} !important; }`
       : ''}
     ::selection { background: color-mix(in srgb, ${v('--accent')} 30%, transparent); }
+    /* Reading aloud: the sentence being read, and the word being said. */
+    ::highlight(reader-sentence) { background-color: color-mix(in srgb, ${v('--accent')} 11%, transparent); }
+    ::highlight(reader-word) { background-color: color-mix(in srgb, ${v('--accent')} 34%, transparent); }
     /* PDF pages take the page colour; at night they're shown light on dark. */
     .reader-pdf-sheet { background-color: ${v('--paper')} !important; }
     .reader-pdf-sheet img { ${settings.theme === 'night' ? 'filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen;' : 'mix-blend-mode: multiply;'} }
@@ -1350,7 +1426,10 @@ const els = {
   scanAllow: $('scan-allow'), scanCancel: $('scan-cancel'), homeTools: $('home-tools'), search: $('search'), shelves: $('shelves'),
   reader: $('reader'), bookTitle: $('book-title'), bookAuthor: $('book-author'),
   tocBtn: $('toc-btn'), toc: $('toc'), tocList: $('toc-list'), scrim: $('scrim'),
-  libraryBtn: $('library-btn'),
+  libraryBtn: $('library-btn'), listenBtn: $('listen-btn'),
+  player: $('player'), sayStatus: $('say-status'), sayBack: $('say-back'), sayPlay: $('say-play'), sayIcon: $('say-icon'),
+  sayNext: $('say-next'), saySpeed: $('say-speed'), sayVoice: $('say-voice'), sayClose: $('say-close'),
+  voices: $('voices'), voicesNote: $('voices-note'), voiceList: $('voice-list'),
   prev: $('prev'), next: $('next'), chapterName: $('chapter-name'), pageNo: $('page-no'), percent: $('percent'),
   progressFill: $('progress-fill'),
   smaller: $('smaller'), larger: $('larger'), sizeValue: $('size-value'), pagesNote: $('pages-note'),
@@ -1400,6 +1479,7 @@ async function openFile(file, kept = null, source = null) {
   else setWelcome('busy', name);
   try {
     const next = await openBook(file);
+    closePlayer();
     if (book) book.destroy();
     book = next;
     await startReading();
@@ -1570,6 +1650,7 @@ async function render(path, options = {}) {
   main.show(currentPage);
   updateChrome();
   savePosition();
+  pageTurnedByYou(); // reading aloud follows
   if (animate) {
     back.show(currentPage);
     await flip(dir);
@@ -2046,6 +2127,842 @@ function hideDefinition(deselect = false) {
   }
 }
 
+/* ---------- Reading aloud ---------- */
+
+// The book is read a sentence at a time, from the page on screen, with the sentence and the word
+// being said highlighted; the pages turn as it goes, and it carries on into the next chapter.
+// Two kinds of voice:
+//  - Piper's open-source voices (https://github.com/rhasspy/piper), downloaded once from its voice
+//    library on Hugging Face, kept in this browser, and run here, offline (speech/piper.js). They
+//    say exactly when each word is spoken.
+//  - the voices of the browser or system, where it has them (the Web Speech API).
+const PIPER_FILES = 'https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/';
+const PIPER_SAMPLES = 'https://raw.githubusercontent.com/rhasspy/piper-samples/master/samples/en/';
+const PIPER_VOICES = [
+  ['en_US', 'lessac', 'Lessac', 'American · female'],
+  ['en_US', 'amy', 'Amy', 'American · female'],
+  ['en_US', 'kristin', 'Kristin', 'American · female'],
+  ['en_US', 'ljspeech', 'LJ', 'American · female'],
+  ['en_US', 'ryan', 'Ryan', 'American · male'],
+  ['en_US', 'joe', 'Joe', 'American · male'],
+  ['en_US', 'john', 'John', 'American · male'],
+  ['en_US', 'bryce', 'Bryce', 'American · male'],
+  ['en_US', 'norman', 'Norman', 'American · male'],
+  ['en_GB', 'cori', 'Cori', 'British · female'],
+  ['en_GB', 'jenny_dioco', 'Jenny', 'British · female'],
+  ['en_GB', 'alba', 'Alba', 'Scottish · female'],
+  ['en_GB', 'alan', 'Alan', 'British · male'],
+  ['en_GB', 'northern_english_male', 'Northern', 'Northern English · male'],
+].map(([region, name, label, about]) => {
+  const id = `${region}-${name}-medium`, path = `${region}/${name}/medium/`;
+  return { key: 'piper:' + id, id, label, about, region, model: `${PIPER_FILES}${path}${id}.onnx`, config: `${PIPER_FILES}${path}${id}.onnx.json`, sample: `${PIPER_SAMPLES}${path}speaker_0.mp3` };
+});
+const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2];
+const ICON_PLAY = 'M8 5.5v13l11-6.5z', ICON_PAUSE = 'M7 5h3.6v14H7zM13.4 5H17v14h-3.6z';
+
+const speech = (() => {
+  const defaults = { voice: null, speed: 1 };
+  try { return { ...defaults, ...JSON.parse(localStorage.getItem('reader:speech')) }; } catch { return defaults; }
+})();
+const saveSpeech = () => { try { localStorage.setItem('reader:speech', JSON.stringify(speech)); } catch {} };
+
+const say = {
+  open: false,      // the player is showing
+  playing: false,   // reading (not paused)
+  run: 0,           // each start of reading; anything from an earlier one is dropped
+  cursor: null,     // where reading is: { doc, b: block, s: sentence in the block }
+  unit: null,       // the sentence being read
+  auto: 0,          // page turns made by reading, not by you
+  moved: 0,         // timer: reading starts again where you turned to
+  wake: null,
+};
+
+/* --- The text on the page --- */
+
+// A chapter's text, in blocks (paragraphs, headings, list items…), each split into sentences and
+// words. A block keeps the text nodes it came from, to highlight what's being read.
+const SKIP_TEXT = new Set(['script', 'style', 'noscript', 'template', 'rt', 'rp', 'svg', 'math', 'img', 'video', 'audio', 'canvas', 'iframe', 'object', 'button', 'select', 'textarea']);
+const BLOCK_DISPLAY = /^(block|list-item|table|flex|grid|flow-root)/;
+const textBlocks = new WeakMap();
+const docIds = new WeakMap();
+let docCount = 0;
+
+function blocksOf(doc) {
+  if (textBlocks.has(doc)) return textBlocks.get(doc);
+  let blocks;
+  if (book instanceof PdfBook) {
+    // A PDF's text is in the text layer of each page drawn so far: a block for each page.
+    blocks = [...doc.querySelectorAll('.reader-pdf-page')].map(el => ({ el, page: Number(el.id.slice(5)) }));
+  } else {
+    blocks = [];
+    let cur = null;
+    const flush = () => { if (cur && /[\p{L}\p{N}]/u.test(cur.text)) blocks.push(cur); cur = null; };
+    collectText(doc.body, doc.defaultView, () => (cur ??= { segments: [], text: '' }), flush);
+    flush();
+  }
+  textBlocks.set(doc, blocks);
+  docIds.set(doc, ++docCount);
+  return blocks;
+}
+
+function collectText(root, win, block, flush) {
+  for (let node = root?.firstChild; node; node = node.nextSibling) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const b = block();
+      b.segments.push({ node, start: b.text.length });
+      b.text += node.data.replace(/\s/g, ' '); // a line break in the source isn't the end of a sentence
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      const tag = node.localName;
+      if (tag === 'br') { const b = block(); b.text += ' '; continue; }
+      if (SKIP_TEXT.has(tag) || node.hidden || node.getAttribute('aria-hidden') === 'true' || node.id === 'reader-end' || node.id === 'reader-pad') continue;
+      const type = `${node.getAttributeNS(OPS, 'type') || node.getAttribute('epub:type') || ''} ${node.getAttribute('role') || ''}`;
+      if (/\b(pagebreak|noteref|doc-pagebreak|doc-noteref)\b/.test(type)) continue; // page numbers and footnote marks aren't read
+      const display = win.getComputedStyle(node).display;
+      if (display === 'none') continue;
+      const blockish = BLOCK_DISPLAY.test(display);
+      if (blockish) flush();
+      collectText(node, win, block, flush);
+      if (blockish) flush();
+    }
+  }
+}
+
+// A PDF page's text, once the page is drawn; null until then.
+function pdfText(block) {
+  const layer = block.el.querySelector('.reader-pdf-text');
+  if (!layer) return null;
+  if (block.segments?.[0]?.node.isConnected && block.layer === layer) return block;
+  const out = { segments: [], text: '' };
+  collectText(layer, layer.ownerDocument.defaultView, () => out, () => {});
+  Object.assign(block, out, { layer, sentences: null });
+  return block;
+}
+
+// The language the book is written in. Books often say, but not always rightly, so a book that
+// says another language is checked against its text: English text is full of short common words.
+const ENGLISH_WORDS = new Set('the and of to a in is was that it he she i you his her for with as on at but not had have be they we by this from or which were are all my me so one there what when'.split(' '));
+const languages = new WeakMap();
+function bookLanguage() {
+  if (!book) return 'en';
+  if (languages.has(book)) return languages.get(book);
+  const said = (book.language || '').toLowerCase().replace('_', '-');
+  let lang = said.startsWith('en') ? 'en' : said;
+  if (lang !== 'en' && main.doc?.body) {
+    const words = (main.doc.body.textContent.match(/\p{L}+/gu) || []).slice(0, 3000);
+    if (words.length >= 30) {
+      const common = words.filter(w => ENGLISH_WORDS.has(w.toLowerCase())).length;
+      if (common / words.length > 0.12) lang = 'en';
+      else if (words.length < 200) return said || 'en'; // too little to tell yet; check again later
+    }
+  }
+  lang ||= 'en';
+  languages.set(book, lang);
+  return lang;
+}
+
+const segmenters = new Map();
+function segmenter(granularity) {
+  const lang = bookLanguage();
+  const key = lang + granularity;
+  if (!segmenters.has(key)) {
+    try { segmenters.set(key, window.Intl?.Segmenter ? new Intl.Segmenter(lang, { granularity }) : null); } catch { segmenters.set(key, new Intl.Segmenter('en', { granularity })); }
+  }
+  return segmenters.get(key);
+}
+
+function sentencesOf(block) {
+  if (block.sentences) return block.sentences;
+  const text = block.text, out = [];
+  const sentences = segmenter('sentence')?.segment(text) ?? [...text.matchAll(/[^.!?…]+(?:[.!?…]+["'”’)\]]*|$)\s*/g)].map(m => ({ segment: m[0], index: m.index }));
+  for (const { segment, index } of sentences) {
+    const lead = segment.length - segment.trimStart().length;
+    const t = segment.trim();
+    if (!t) continue;
+    const start = index + lead;
+    const words = [];
+    const ws = segmenter('word');
+    if (ws) { for (const w of ws.segment(t)) if (w.isWordLike) words.push([w.index, w.index + w.segment.length]); }
+    else for (const m of t.matchAll(/[\p{L}\p{N}][\p{L}\p{N}'’]*/gu)) words.push([m.index, m.index + m[0].length]);
+    if (words.length) out.push({ start, end: start + t.length, text: t, words });
+  }
+  return block.sentences = out;
+}
+
+// The place in the page's text nodes for a place in a block's text.
+function pointIn(block, offset, end) {
+  const segs = block.segments;
+  for (let i = 0; i < segs.length; i++) {
+    const s = segs[i], len = s.node.data.length;
+    if (end ? offset > s.start && offset <= s.start + len : offset >= s.start && offset < s.start + len) return [s.node, offset - s.start];
+    if (s.start > offset) return end && i ? [segs[i - 1].node, segs[i - 1].node.data.length] : [s.node, 0];
+  }
+  const last = segs[segs.length - 1];
+  return [last.node, last.node.data.length];
+}
+
+function rangeIn(block, start, end) {
+  if (!block.segments?.length || !block.segments[0].node.isConnected) return null;
+  const range = block.segments[0].node.ownerDocument.createRange();
+  range.setStart(...pointIn(block, start, false));
+  range.setEnd(...pointIn(block, end, true));
+  return range;
+}
+
+function unitFor(doc, b, s) {
+  const block = blocksOf(doc)[b], sentence = block.sentences[s];
+  return {
+    key: `${docIds.get(doc)}/${b}/${s}`, doc, b, s, block, text: sentence.text, words: sentence.words,
+    range: () => rangeIn(block, sentence.start, sentence.end),
+    word: i => rangeIn(block, sentence.start + sentence.words[i][0], sentence.start + sentence.words[i][1]),
+  };
+}
+
+// The sentence at a place in the chapter, or the next one with words in it; null at the end.
+// A PDF page not drawn yet is turned to first, so it's drawn and its text is there.
+async function unitAt(cursor, run) {
+  const doc = cursor.doc;
+  if (doc !== main.doc) return null;
+  const blocks = blocksOf(doc);
+  while (cursor.b < blocks.length) {
+    const block = blocks[cursor.b];
+    if (block.el && !pdfText(block)) {
+      if (!(await pdfPageReady(block, run))) return null;
+      if (!pdfText(block)) { cursor.b++; cursor.s = 0; continue; }
+    }
+    if (cursor.s < sentencesOf(block).length) return unitFor(doc, cursor.b, cursor.s);
+    cursor.b++;
+    cursor.s = 0;
+  }
+  return null;
+}
+
+async function pdfPageReady(block, run) {
+  const page = block.page - currentIndex * PDF_PAGES_PER_FILE - 1;
+  if (page < currentPage || page >= currentPage + layout.columns) await autoTurn(() => render(currentPath, { page, pages: main.pages }));
+  for (let waited = 0; waited < 20000; waited += 150) {
+    if (run !== say.run) return false;
+    if (block.el.querySelector('.reader-pdf-text')) return true;
+    await new Promise(resolve => setTimeout(resolve, 150));
+  }
+  return false;
+}
+
+// The sentences after one, as far as they're known without waiting: for reading ahead.
+function upcoming(unit, n) {
+  const out = [], blocks = blocksOf(unit.doc);
+  let b = unit.b, s = unit.s + 1;
+  while (out.length < n && b < blocks.length) {
+    const block = blocks[b];
+    if (block.el && !block.sentences) break;
+    if (s < sentencesOf(block).length) out.push(unitFor(unit.doc, b, s++));
+    else { b++; s = 0; }
+  }
+  return out;
+}
+
+// Where to start: at the text you've selected, or the first sentence that starts on the pages
+// on screen (or the one running onto them, if none does).
+function startingPlace(doc) {
+  const blocks = blocksOf(doc);
+  const sel = doc.getSelection?.();
+  if (sel && !sel.isCollapsed && sel.rangeCount) {
+    const r = sel.getRangeAt(0);
+    for (let b = 0; b < blocks.length; b++) {
+      const block = blocks[b];
+      if (block.el ? !block.el.contains(r.startContainer) : !block.segments.some(seg => seg.node === r.startContainer)) continue;
+      if (block.el && !pdfText(block)) break;
+      const seg = block.segments.find(x => x.node === r.startContainer);
+      const at = seg ? seg.start + r.startOffset : 0;
+      const sentences = sentencesOf(block);
+      const s = Math.max(0, sentences.findLastIndex(x => x.start <= at));
+      sel.removeAllRanges();
+      return { doc, b, s };
+    }
+  }
+  if (book instanceof PdfBook) {
+    const first = currentIndex * PDF_PAGES_PER_FILE + currentPage + 1;
+    return { doc, b: Math.max(0, blocks.findIndex(block => block.page >= first)), s: 0 };
+  }
+  const pitch = layout.width / layout.columns, left = doc.scrollingElement.scrollLeft;
+  const pageAt = range => {
+    const rect = range?.getClientRects()[0];
+    return rect ? Math.floor((rect.left + left + 1) / pitch) : -1;
+  };
+  let before = null;
+  for (let b = 0; b < blocks.length; b++) {
+    const block = blocks[b];
+    if (pageAt(rangeIn(block, block.text.length - 1, block.text.length)) < currentPage) continue;
+    const sentences = sentencesOf(block);
+    for (let s = 0; s < sentences.length; s++) {
+      const x = sentences[s], p = pageAt(rangeIn(block, x.start + x.words[0][0], x.start + x.words[0][1]));
+      if (p < currentPage) { before = { doc, b, s }; continue; }
+      if (p >= currentPage + layout.columns && before) return before;
+      return { doc, b, s };
+    }
+  }
+  return before || { doc, b: 0, s: 0 };
+}
+
+/* --- Highlighting, and keeping the words on screen --- */
+
+function highlight(doc, name, range) {
+  const win = doc?.defaultView, registry = win?.CSS?.highlights;
+  if (!registry) return;
+  if (range) registry.set(name, new win.Highlight(range)); else registry.delete(name);
+}
+
+function clearHighlights() {
+  for (const view of views) { highlight(view.doc, 'reader-sentence', null); highlight(view.doc, 'reader-word', null); }
+}
+
+function sayWord(unit, i) {
+  if (unit !== say.unit) return;
+  const range = unit.word(i);
+  highlight(unit.doc, 'reader-word', range);
+  // Turn the page when the word being said is on another one.
+  const rect = range?.getClientRects()[0];
+  if (!rect || say.auto || unit.doc !== main.doc) return;
+  const page = Math.floor((rect.left + rect.width / 2 + unit.doc.scrollingElement.scrollLeft) / (layout.width / layout.columns));
+  if (page < currentPage || page >= currentPage + layout.columns) autoTurn(() => render(currentPath, { page, pages: main.pages }));
+}
+
+async function autoTurn(task) {
+  say.auto++;
+  try { await queueTurn(task); } finally { say.auto--; }
+}
+
+// You turned the page, or went to another chapter, while reading: reading stops at once (so the
+// sentence it was on doesn't turn the page back), then starts from the top of the page you
+// turned to, once you've stopped turning.
+function pageTurnedByYou() {
+  if (!say.open || say.auto || !say.unit) return;
+  say.run++;
+  stopVoices();
+  clearHighlights();
+  say.unit = say.cursor = null;
+  clearTimeout(say.moved);
+  say.moved = setTimeout(() => { if (say.playing && book && !say.unit) startSaying(); }, 450);
+}
+
+/* --- Voices --- */
+
+const deviceVoices = () => (window.speechSynthesis?.getVoices() || []).filter(v => v.voiceURI);
+const voiceFor = key => {
+  if (key?.startsWith('piper:')) return PIPER_VOICES.find(v => v.key === key) || null;
+  if (key?.startsWith('device:')) {
+    const v = deviceVoices().find(d => 'device:' + d.voiceURI === key);
+    return v ? { key, label: v.name.replace(/^(Microsoft|Google|Apple)\s+/, '').replace(/\s+Online \(Natural\).*$/, ''), device: v } : null;
+  }
+  return null;
+};
+
+const voiceStore = {
+  get: id => store(['voices'], 'readonly', voices => voices.get(id)),
+  put: (id, value) => store(['voices'], 'readwrite', voices => { voices.put(value, id); }),
+  remove: id => store(['voices'], 'readwrite', voices => { voices.delete(id); }),
+  ids: () => store(['voices'], 'readonly', voices => voices.getAllKeys()),
+};
+let downloaded = new Set();
+const downloads = new Map(); // voice id -> { progress, controller }
+
+async function refreshDownloaded() {
+  try { downloaded = new Set(await voiceStore.ids()); } catch { downloaded = new Set(); }
+}
+
+async function fetchWithProgress(url, signal, onProgress) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const total = Number(response.headers.get('content-length')) || 0;
+  if (!response.body || !total) return response.blob();
+  const reader = response.body.getReader(), chunks = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    received += value.length;
+    onProgress(received / total);
+  }
+  return new Blob(chunks);
+}
+
+async function downloadVoice(voice) {
+  if (downloads.has(voice.id)) return downloads.get(voice.id).promise;
+  for (const [, d] of downloads) d.controller.abort(); // one at a time
+  const controller = new AbortController();
+  const entry = { progress: 0, controller };
+  entry.promise = (async () => {
+    try {
+      const config = await (await fetch(voice.config, { signal: controller.signal })).json();
+      const model = await fetchWithProgress(voice.model, controller.signal, p => {
+        entry.progress = p;
+        if (els.voices.matches(':popover-open')) renderVoices();
+        if (say.waitingFor === voice.key) sayStatus(`Downloading ${voice.label} · ${Math.round(p * 100)}%`);
+      });
+      await voiceStore.put(voice.id, { config, model, size: model.size, when: Date.now() });
+      navigator.storage?.persist?.().catch(() => {});
+      downloaded.add(voice.id);
+      return true;
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        console.warn('Could not download the voice', err);
+        if (say.waitingFor === voice.key) sayStatus(`${voice.label} couldn’t be downloaded. Check the internet connection, then try again.`, true);
+      }
+      return false;
+    } finally {
+      downloads.delete(voice.id);
+      if (els.voices.matches(':popover-open')) renderVoices();
+    }
+  })();
+  downloads.set(voice.id, entry);
+  renderVoices();
+  return entry.promise;
+}
+
+// Piper runs in a worker; one voice is loaded at a time.
+const piper = {
+  worker: null, loaded: null, loading: null, seq: 0, calls: new Map(), ctx: null, playing: null,
+
+  call(msg, transfer = []) {
+    if (!this.worker) {
+      this.worker = new Worker(new URL('speech/piper.js', location.href), { type: 'module' });
+      this.worker.onmessage = ({ data }) => {
+        const call = this.calls.get(data.id);
+        if (!call) return;
+        this.calls.delete(data.id);
+        if (data.type === 'error') call.reject(new Error(data.message)); else call.resolve(data);
+      };
+      this.worker.onerror = e => {
+        e.preventDefault?.();
+        for (const call of this.calls.values()) call.reject(new Error(e.message || 'The voice stopped working'));
+        this.calls.clear();
+        this.worker?.terminate();
+        this.worker = null;
+        this.loaded = this.loading = null;
+      };
+    }
+    const id = ++this.seq;
+    return new Promise((resolve, reject) => {
+      this.calls.set(id, { resolve, reject });
+      this.worker.postMessage({ ...msg, id }, transfer);
+    });
+  },
+
+  load(voice) {
+    if (this.loaded === voice.id) return Promise.resolve();
+    if (this.loading?.id === voice.id) return this.loading.promise;
+    const promise = (async () => {
+      const saved = await voiceStore.get(voice.id);
+      if (!saved) throw new Error('not downloaded');
+      const model = await saved.model.arrayBuffer();
+      await this.call({ type: 'load', model, config: saved.config }, [model]);
+      this.loaded = voice.id;
+    })().finally(() => { if (this.loading?.promise === promise) this.loading = null; });
+    this.loading = { id: voice.id, promise };
+    return promise;
+  },
+
+  audio() {
+    // Heard even with an iPhone's ringer switched off, like other spoken audio.
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') try { navigator.audioSession.type = 'playback'; } catch {}
+    this.ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    return this.ctx;
+  },
+
+  // Plays a sentence's audio, telling `onWord` each word as it's said. Resolves true at the end,
+  // false if stopped.
+  play(spoken, onWord) {
+    const ctx = this.audio();
+    const buffer = ctx.createBuffer(1, spoken.audio.length, spoken.sampleRate);
+    buffer.copyToChannel(spoken.audio, 0);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    const t0 = ctx.currentTime + 0.03;
+    source.start(t0);
+    return new Promise(resolve => {
+      let last = -1, frame = 0;
+      const tick = () => {
+        const t = ctx.currentTime - t0 + 0.04;
+        let i = last;
+        while (i + 1 < spoken.times.length && spoken.times[i + 1][0] <= t) i++;
+        if (i !== last && i >= 0) { last = i; onWord(i); }
+        frame = requestAnimationFrame(tick);
+      };
+      tick();
+      const done = finished => { cancelAnimationFrame(frame); source.onended = null; this.playing = null; resolve(finished); };
+      source.onended = () => done(true);
+      this.playing = { stop: () => { try { source.stop(); } catch {} done(false); } };
+    });
+  },
+};
+
+const spokenCache = new Map(); // sentences made ready ahead, by voice and speed
+function spokenFor(unit, voice) {
+  const key = `${voice.id}|${speech.speed}|${unit.key}`;
+  if (!spokenCache.has(key)) {
+    if (spokenCache.size > 8) spokenCache.delete(spokenCache.keys().next().value);
+    const promise = piper.load(voice).then(() => piper.call({ type: 'speak', text: unit.text, words: unit.words, speed: speech.speed }));
+    promise.catch(() => spokenCache.delete(key));
+    spokenCache.set(key, promise);
+  }
+  return spokenCache.get(key);
+}
+
+const device = {
+  utterance: null,
+  say(unit, voice, onWord, run) {
+    return new Promise(resolve => {
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(unit.text);
+      u.voice = voice.device;
+      u.lang = voice.device.lang;
+      u.rate = speech.speed;
+      u.onstart = () => { if (run === say.run) onWord(0); };
+      u.onboundary = e => {
+        if (run !== say.run || (e.name && e.name !== 'word')) return;
+        const i = unit.words.findLastIndex(w => w[0] <= e.charIndex);
+        if (i >= 0) onWord(i);
+      };
+      u.onend = () => resolve(run === say.run);
+      u.onerror = e => {
+        if (run === say.run && !['interrupted', 'canceled'].includes(e.error)) sayStatus('This voice couldn’t read the text. Try another voice.', true);
+        resolve(false);
+      };
+      this.utterance = u; // kept, or some browsers drop it before it's spoken
+      synth.speak(u);
+    });
+  },
+};
+
+function stopVoices() {
+  piper.playing?.stop();
+  if (window.speechSynthesis?.speaking || window.speechSynthesis?.pending) window.speechSynthesis.cancel();
+}
+
+/* --- Reading --- */
+
+async function startSaying(cursor = null) {
+  if (!book || !currentPath) return;
+  const voice = voiceFor(speech.voice);
+  if (!voice || (voice.id && !downloaded.has(voice.id))) {
+    if (voice?.id && downloads.has(voice.id)) { say.waitingFor = voice.key; return; }
+    say.playing = false;
+    updatePlayer();
+    sayStatus('Choose a voice to start reading.');
+    openVoices();
+    return;
+  }
+  const run = ++say.run;
+  stopVoices();
+  if (voice.id) piper.audio(); // starts the audio while this is still a tap, as browsers require
+  say.playing = true;
+  hideDefinition();
+  updatePlayer();
+  keepAwake(true);
+  if (cursor?.doc !== main.doc) cursor = say.cursor?.doc === main.doc ? say.cursor : startingPlace(main.doc);
+  if (voice.id && piper.loaded !== voice.id) {
+    sayStatus(`Getting ${voice.label} ready…`);
+    try { await piper.load(voice); } catch (err) {
+      console.warn(err);
+      if (run === say.run) failSaying(`${voice.label} couldn’t start on this device. Try another voice.`);
+      return;
+    }
+    if (run !== say.run) return;
+  }
+  sayStatus('');
+  readFrom({ ...cursor }, run, voice);
+}
+
+async function readFrom(cursor, run, voice) {
+  while (run === say.run) {
+    const unit = await unitAt(cursor, run);
+    if (run !== say.run) return;
+    if (!unit) {
+      // The end of the chapter: on to the next.
+      if (cursor.doc !== main.doc) return;
+      if (currentIndex + 1 >= book.spine.length) { endSaying(); return; }
+      await autoTurn(() => goTo(currentIndex + 1));
+      if (run !== say.run) return;
+      cursor = { doc: main.doc, b: 0, s: 0 };
+      continue;
+    }
+    say.unit = unit;
+    say.cursor = { doc: unit.doc, b: unit.b, s: unit.s };
+    highlight(unit.doc, 'reader-word', null);
+    highlight(unit.doc, 'reader-sentence', unit.range());
+    const onWord = i => { if (run === say.run) sayWord(unit, i); };
+    let finished;
+    if (voice.id) {
+      for (const next of upcoming(unit, 2)) spokenFor(next, voice); // read ahead, so there's no gap
+      let spoken;
+      try { spoken = await spokenFor(unit, voice); } catch (err) {
+        console.warn(err);
+        if (run === say.run) failSaying('The voice stopped working. Press play to try again.');
+        return;
+      }
+      if (run !== say.run) return;
+      finished = await piper.play(spoken, onWord);
+    } else {
+      finished = await device.say(unit, voice, onWord, run);
+    }
+    if (run !== say.run || !finished) return;
+    cursor = { doc: unit.doc, b: unit.b, s: unit.s + 1 };
+  }
+}
+
+function pauseSaying() {
+  if (!say.playing) return;
+  say.playing = false;
+  if (piper.playing && piper.ctx) piper.ctx.suspend(); // carries on from the same word
+  else { say.run++; stopVoices(); }
+  keepAwake(false);
+  updatePlayer();
+}
+
+function resumeSaying() {
+  if (piper.playing && piper.ctx?.state === 'suspended' && voiceFor(speech.voice)?.id) {
+    say.playing = true;
+    piper.ctx.resume();
+    keepAwake(true);
+    updatePlayer();
+  } else startSaying();
+}
+
+function stopSaying() {
+  say.run++;
+  stopVoices();
+  if (piper.ctx?.state === 'suspended') piper.ctx.resume().catch(() => {});
+  say.playing = false;
+  say.cursor = say.unit = null;
+  say.waitingFor = null;
+  clearHighlights();
+  keepAwake(false);
+}
+
+function endSaying() {
+  stopSaying();
+  updatePlayer();
+  sayStatus('The end of the book.');
+}
+
+function failSaying(message) {
+  say.run++;
+  stopVoices();
+  say.playing = false;
+  keepAwake(false);
+  updatePlayer();
+  sayStatus(message, true);
+}
+
+// A sentence back or on, crossing paragraphs (not chapters).
+function skipSentence(dir) {
+  const unit = say.unit;
+  if (!unit) return;
+  const blocks = blocksOf(unit.doc);
+  let { b, s } = unit;
+  if (dir < 0 && s === 0) {
+    for (b--; b >= 0 && blocks[b].el && !blocks[b].sentences; b--);
+    if (b < 0) { b = unit.b; s = 0; } else s = Math.max(0, sentencesOf(blocks[b]).length - 1);
+  } else s += dir;
+  const cursor = { doc: unit.doc, b, s: Math.max(0, s) };
+  if (say.playing) startSaying(cursor);
+  else {
+    say.run++;
+    stopVoices();
+    say.cursor = cursor;
+    unitAt({ ...cursor }, say.run).then(next => {
+      if (!next) return;
+      say.unit = next;
+      say.cursor = { doc: next.doc, b: next.b, s: next.s };
+      highlight(next.doc, 'reader-sentence', next.range());
+      sayWord(next, 0);
+    });
+  }
+}
+
+function keepAwake(on) {
+  if (on && !say.wake && navigator.wakeLock) {
+    say.wake = navigator.wakeLock.request('screen').catch(() => null);
+  } else if (!on && say.wake) {
+    say.wake.then(lock => lock?.release()).catch(() => {});
+    say.wake = null;
+  }
+}
+
+/* --- The player and the voices --- */
+
+function sayStatus(text, bad = false) {
+  els.sayStatus.textContent = text;
+  els.sayStatus.classList.toggle('bad', bad);
+}
+
+function updatePlayer() {
+  els.player.hidden = !say.open;
+  els.listenBtn.setAttribute('aria-pressed', say.open);
+  els.sayIcon.setAttribute('d', say.playing ? ICON_PAUSE : ICON_PLAY);
+  els.sayPlay.setAttribute('aria-label', say.playing ? 'Pause' : 'Read aloud');
+  els.sayBack.disabled = els.sayNext.disabled = !say.unit;
+  els.saySpeed.textContent = `${speech.speed}×`;
+  const voice = voiceFor(speech.voice);
+  els.sayVoice.textContent = voice?.label || 'Voices';
+  els.sayVoice.setAttribute('aria-label', voice ? `Voice: ${voice.label}` : 'Choose a voice');
+}
+
+function openPlayer() {
+  say.open = true;
+  sayStatus('');
+  updatePlayer();
+  startSaying();
+}
+
+function closePlayer() {
+  stopSaying();
+  say.open = false;
+  sayStatus('');
+  if (els.voices.matches(':popover-open')) els.voices.hidePopover();
+  updatePlayer();
+}
+
+function openVoices() {
+  renderVoices();
+  if (!els.voices.matches(':popover-open')) els.voices.showPopover();
+}
+
+let sample = null;
+function playSample(voice, button) {
+  const playing = sample?.key === voice.key;
+  stopSample();
+  if (playing) return;
+  if (say.playing) pauseSaying();
+  sample = { key: voice.key, button };
+  button.setAttribute('aria-label', `Stop the sample of ${voice.label}`);
+  button.querySelector('path').setAttribute('d', 'M7 7h10v10H7z');
+  if (voice.device) {
+    const u = new SpeechSynthesisUtterance(`This is ${voice.label}, reading ${book?.title || 'your book'}.`);
+    u.voice = voice.device;
+    u.rate = speech.speed;
+    u.onend = u.onerror = () => { if (sample?.key === voice.key) stopSample(); };
+    sample.utterance = u;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  } else {
+    const audio = new Audio(voice.sample);
+    sample.audio = audio;
+    audio.onended = () => { if (sample?.key === voice.key) stopSample(); };
+    audio.onerror = () => { if (sample?.key === voice.key) { stopSample(); sayStatus('The sample couldn’t be played. Check the internet connection.', true); } };
+    audio.play().catch(() => {});
+  }
+}
+
+function stopSample() {
+  if (!sample) return;
+  sample.audio?.pause();
+  if (sample.utterance) window.speechSynthesis.cancel();
+  sample.button.querySelector('path')?.setAttribute('d', ICON_PLAY);
+  sample.button.setAttribute('aria-label', 'Hear a sample');
+  sample = null;
+}
+
+async function chooseVoice(voice) {
+  stopSample();
+  if (voice.id) piper.audio(); // while this is still a tap: phones only start sound from one
+  const before = speech.voice;
+  speech.voice = voice.key;
+  saveSpeech();
+  spokenCache.clear();
+  updatePlayer();
+  renderVoices();
+  if (voice.id && !downloaded.has(voice.id)) {
+    say.waitingFor = voice.key;
+    if (say.playing) pauseSaying();
+    sayStatus(`Downloading ${voice.label}…`);
+    const ok = await downloadVoice(voice);
+    if (!ok || speech.voice !== voice.key || !say.open) return;
+    say.waitingFor = null;
+    els.voices.hidePopover();
+    startSaying(say.cursor);
+    return;
+  }
+  say.waitingFor = null;
+  els.voices.hidePopover();
+  if (say.open && (say.playing || before !== voice.key || !say.unit)) startSaying(say.cursor);
+}
+
+async function removeVoice(voice) {
+  stopSample();
+  try { await voiceStore.remove(voice.id); } catch {}
+  downloaded.delete(voice.id);
+  if (piper.loaded === voice.id) { piper.worker?.terminate(); piper.worker = null; piper.loaded = null; }
+  if (speech.voice === voice.key) { if (say.playing) pauseSaying(); speech.voice = null; saveSpeech(); updatePlayer(); }
+  renderVoices();
+}
+
+function renderVoices() {
+  const lang = bookLanguage().split('-')[0];
+  const english = lang === 'en';
+  const mine = deviceVoices().filter(v => v.lang.toLowerCase().split(/[-_]/)[0] === lang);
+  els.voicesNote.textContent = english
+    ? 'Open-source voices from Piper download once (about 60 MB each), then read offline.'
+    : `The open-source voices here speak English. ${mine.length ? 'For this book, choose one of this device’s voices.' : 'This device has no voices for this book’s language.'}`;
+  const rows = [];
+  const group = text => rows.push(Object.assign(document.createElement('h3'), { className: 'voice-group', textContent: text }));
+  const row = (voice, about, state, removable) => {
+    const div = document.createElement('div');
+    div.className = 'voice';
+    if (speech.voice === voice.key) div.setAttribute('aria-current', 'true');
+    const pick = document.createElement('button');
+    pick.type = 'button';
+    pick.className = 'voice-pick';
+    pick.innerHTML = '<span class="voice-name"></span><span class="voice-about"></span>';
+    pick.firstChild.textContent = voice.label;
+    pick.lastChild.textContent = about;
+    pick.addEventListener('click', () => chooseVoice(voice));
+    const hear = document.createElement('button');
+    hear.type = 'button';
+    hear.className = 'voice-sample';
+    hear.setAttribute('aria-label', 'Hear a sample');
+    hear.title = 'Hear a sample';
+    hear.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${sample?.key === voice.key ? 'M7 7h10v10H7z' : ICON_PLAY}"/></svg>`;
+    hear.addEventListener('click', () => playSample(voice, hear));
+    if (sample?.key === voice.key) sample.button = hear;
+    const st = Object.assign(document.createElement('span'), { className: 'voice-state', textContent: state });
+    div.append(pick, hear, st);
+    if (removable) {
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'voice-remove';
+      x.textContent = '×';
+      x.title = 'Delete this voice from the device';
+      x.setAttribute('aria-label', `Delete ${voice.label} from this device`);
+      x.addEventListener('click', () => removeVoice(voice));
+      div.append(x);
+    } else div.append(document.createElement('span'));
+    rows.push(div);
+  };
+  const piperRows = () => {
+    for (const [region, title] of [['en_US', 'Open-source · American English'], ['en_GB', 'Open-source · British English']]) {
+      group(title);
+      for (const v of PIPER_VOICES.filter(x => x.region === region)) {
+        const d = downloads.get(v.id);
+        row(v, v.about, d ? `${Math.round(d.progress * 100)}%` : downloaded.has(v.id) ? 'On device' : '60 MB', downloaded.has(v.id) && !d);
+      }
+    }
+  };
+  const deviceRows = () => {
+    if (!mine.length) return;
+    group('This device’s voices');
+    for (const d of mine.sort((a, b) => a.name.localeCompare(b.name))) {
+      const v = voiceFor('device:' + d.voiceURI);
+      row(v, `${d.lang}${d.localService === false ? ' · online' : ''}`, '', false);
+    }
+  };
+  if (english) { piperRows(); deviceRows(); } else { deviceRows(); piperRows(); }
+  els.voiceList.replaceChildren(...rows);
+}
+
 /* ---------- Drag and drop ---------- */
 
 let dragTimer = 0;
@@ -2088,10 +3005,10 @@ const COVER_FILE_BYTES = 80 * 1024 * 1024; // bigger books get a drawn cover
 const store = (() => {
   let opening = null;
   const open = () => opening ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open('book-reader', 2);
+    const req = indexedDB.open('book-reader', 3);
     req.onupgradeneeded = () => {
       const db = req.result;
-      for (const [name, options] of [['books', { keyPath: 'key' }], ['files'], ['found', { keyPath: 'id' }], ['covers']]) {
+      for (const [name, options] of [['books', { keyPath: 'key' }], ['files'], ['found', { keyPath: 'id' }], ['covers'], ['voices']]) {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, options);
       }
     };
@@ -2600,6 +3517,7 @@ async function openFound(item) {
 
 // Back to the library from a book, and on to the book again.
 function showLibrary() {
+  closePlayer();
   savePosition();
   hideDefinition(true);
   setToc(false);
@@ -2632,6 +3550,25 @@ async function reopenLastBook() {
 els.titlePage.addEventListener('click', () => { if (!busy) els.fileInput.click(); });
 els.openFile.addEventListener('click', () => { if (!busy) els.fileInput.click(); });
 els.libraryBtn.addEventListener('click', showLibrary);
+els.listenBtn.addEventListener('click', () => (say.open ? closePlayer() : openPlayer()));
+els.sayPlay.addEventListener('click', () => (say.playing ? pauseSaying() : resumeSaying()));
+els.sayBack.addEventListener('click', () => skipSentence(-1));
+els.sayNext.addEventListener('click', () => skipSentence(1));
+els.sayClose.addEventListener('click', closePlayer);
+els.saySpeed.addEventListener('click', () => {
+  speech.speed = SPEEDS[(SPEEDS.indexOf(speech.speed) + 1) % SPEEDS.length] ?? 1;
+  saveSpeech();
+  spokenCache.clear();
+  updatePlayer();
+  if (say.playing) startSaying(say.cursor); // the sentence again, at the new speed
+});
+els.voices.addEventListener('toggle', e => { if (e.newState === 'open') renderVoices(); else stopSample(); });
+window.speechSynthesis?.addEventListener?.('voiceschanged', () => {
+  updatePlayer();
+  if (els.voices.matches(':popover-open')) renderVoices();
+});
+refreshDownloaded();
+updatePlayer();
 els.backBtn.addEventListener('click', showReader);
 for (const button of document.querySelectorAll('.scan-btn')) {
   button.hidden = !scanner;

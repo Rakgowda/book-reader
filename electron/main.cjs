@@ -10,7 +10,7 @@ const { pathToFileURL } = require('node:url');
 const ROOT = path.join(__dirname, '..');
 const PAGE = 'app://reader/index.html';
 const SITE = 'https://rakgowda.github.io/book-reader/';
-const SERVED = /^\/(index\.html|dictionary\/[a-z_]\.json|pdfjs\/[\w.-]+(\/[\w.-]+)?)$/;
+const SERVED = /^\/(index\.html|dictionary\/[a-z_]\.json|(pdfjs|speech)\/[\w.-]+(\/[\w.-]+)?)$/;
 const TYPES = { '.html': 'text/html', '.json': 'application/json', '.js': 'text/javascript', '.wasm': 'application/wasm', '.ttf': 'font/ttf' };
 
 // The page is served from its own origin, so its library and settings are kept between runs.

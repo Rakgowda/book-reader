@@ -14,9 +14,10 @@ Open the page, then drop an `.epub` or `.pdf` file onto it or click **Choose a f
 - Remembers your page in each book: the book you were reading opens again when you come back. A book found by a scan is read from where it is; one you open with **Open a file** is kept in this browser (the last 20)
 - PDFs read like the books: page by page, two side by side on a wide screen, with the same page flip, page numbers, the PDF's bookmarks as contents, its text selectable for the dictionary, and its pages shown light on dark at night
 - A dictionary: select a word (double-click, or press and hold on a touch screen) and its meaning shows on a card, with an example. It finds the word from other forms too ("went", "running", "mice", "gave up"), and links to Wiktionary for more
+- **Read aloud**: press the headphones in the top bar, and the book is read to you from the page you're on, with the sentence and the word being said highlighted. The pages turn as it reads, and it carries on into the next chapter. Pause, skip a sentence back or on, change the speed (0.75× to 2×), or turn the page to have it read from there. Choose from 14 open-source voices (American and British English, women's and men's, from [Piper](https://github.com/rhasspy/piper)), each downloaded once and then read offline, or from your device's own voices where it has them. See [Reading aloud](#reading-aloud)
 - Turn pages with **←** / **→** (or **↑** / **↓**, **Page Up** / **Page Down**, **Space**), the mouse wheel or trackpad, a click in the page margin, or a swipe or tap on the page edge on a touch screen
 
-The page is a single `index.html`, plus the dictionary's files in `dictionary/` and the PDF reader, [pdf.js](https://mozilla.github.io/pdf.js/), in `pdfjs/`. You can also open it straight from disk, but then the dictionary and PDFs don't work (browsers don't let a page read files next to it). It needs a recent browser (Chrome/Edge 103+, Firefox 113+, Safari 16.4+). DRM-protected books can't be opened.
+The page is a single `index.html`, plus the dictionary's files in `dictionary/`, the PDF reader, [pdf.js](https://mozilla.github.io/pdf.js/), in `pdfjs/`, and the voice code for reading aloud in `speech/`. You can also open it straight from disk, but then the dictionary and PDFs don't work (browsers don't let a page read files next to it). It needs a recent browser (Chrome/Edge 103+, Firefox 113+, Safari 16.4+). DRM-protected books can't be opened.
 
 ## Apps
 
@@ -61,3 +62,23 @@ To build it again, download NLTK's [`wordnet31`](https://raw.githubusercontent.c
 ## PDF reader
 
 PDFs are drawn by [pdf.js](https://mozilla.github.io/pdf.js/) (Apache License 2.0, in `pdfjs/LICENSE`), its legacy build so it works in older phones' browsers too. It's loaded the first time a PDF is opened. To update it, change the `pdfjs-dist` version in `package.json`, run `npm install`, then `node scripts/copy-pdfjs.mjs`.
+
+## Reading aloud
+
+The open-source voices are [Piper](https://github.com/rhasspy/piper)'s neural voices, medium quality (22 kHz). When you choose one, it's downloaded from Piper's voice library on [Hugging Face](https://huggingface.co/rhasspy/piper-voices) (about 60 MB) and kept in the browser or app, so it downloads once and then reads without the internet; delete it with **×** in the voice list. The ▶ beside each voice plays a sample from [piper-samples](https://github.com/rhasspy/piper-samples). Each voice has its own licence, in its `MODEL_CARD` on Hugging Face.
+
+The voices run on the device, in a background worker (`speech/piper.js`):
+- [phonemizer](https://github.com/xenova/phonemizer) turns the text into the sounds the voices are trained on. It's [eSpeak NG](https://github.com/espeak-ng/espeak-ng) built for the web, with eSpeak NG's English data.
+- [ONNX Runtime Web](https://github.com/microsoft/onnxruntime) runs the voice model.
+- The model also says how long it holds each sound. From that, the reader knows when each word is said and highlights it in time with the voice.
+
+A sentence is made a little ahead of when it's needed, so there's no gap between them. The open-source voices speak English. For a book in another language, the voice list puts your device's voices for that language first. Your device's voices (the Web Speech API) are on most desktop browsers, Safari and iPhones and iPads, but not in the Android app, whose web view doesn't have them.
+
+Highlighting the words needs Chrome or Edge 105+, Safari 17.2+ or Firefox 140+. In older browsers the book is still read aloud, without the highlight.
+
+Licences, in `speech/NOTICE`:
+- ONNX Runtime Web: MIT License
+- phonemizer: Apache License 2.0
+- the eSpeak NG it contains: GNU GPL version 3 or later. Its source is at https://github.com/espeak-ng/espeak-ng
+
+To update them, change the `onnxruntime-web` or `phonemizer` version in `package.json`, run `npm install`, then `node scripts/copy-speech.mjs`.
