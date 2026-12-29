@@ -5697,48 +5697,81 @@ function emptyNote(title, text) {
 
 /* ---------- Free books ---------- */
 
-// Project Gutenberg's books, found through Gutendex, an open catalogue of them. The apps
-// download a book straight into the library. Gutenberg's server doesn't let web pages do that,
-// so on the web the button downloads the file, to open like any other.
-const GUTENDEX = 'https://gutendex.com/books/';
-const FREE_TOPICS = [['', 'Popular'], ['adventure', 'Adventure'], ['mystery', 'Mystery'], ['science fiction', 'Science fiction'], ['love stories', 'Love stories'],
-  ['children', 'Children’s'], ['horror', 'Horror'], ['humor', 'Humour'], ['short stories', 'Short stories'], ['history', 'History'], ['philosophy', 'Philosophy'], ['poetry', 'Poetry']];
+// Project Gutenberg's books. The list of them is kept with the reader, in books/, made from the
+// catalogue Gutenberg publishes (scripts/make-catalog.mjs), so looking through it needs no
+// server. The apps download a book straight into the library. Gutenberg's server doesn't let web
+// pages do that, so on the web the button downloads the file, to open like any other.
+const FREE_TOPICS = [['', 'Popular'], ['a', 'Adventure'], ['m', 'Mystery'], ['s', 'Science fiction'], ['l', 'Love stories'], ['c', 'Children’s'],
+  ['h', 'Horror'], ['u', 'Humour'], ['r', 'Short stories'], ['i', 'History'], ['p', 'Philosophy'], ['o', 'Poetry']];
+const FREE_PAGE = 32; // books shown at a time
 const FREE_LANGUAGES = ['en', 'fr', 'de', 'es', 'it', 'pt', 'nl', 'fi', 'sv', 'da', 'hu', 'el', 'la', 'eo', 'zh', 'ja', 'tl'];
-const free = { query: '', topic: '', lang: 'en', books: [], next: null, state: 'new', run: 0 };
+const free = { query: '', topic: '', lang: 'en', found: [], books: [], next: false, state: 'new', run: 0 };
 const freeDownloads = new Map(); // Gutenberg number -> { progress, error }
 const freeCards = new Map(); // Gutenberg number -> what redraws its button
 let freeHere = new Map(); // Gutenberg number -> its entry in the library
 
-const httpsOf = url => url.replace(/^http:/, 'https:');
 // "Austen, Jane" → "Jane Austen"
 const nameInOrder = name => { const [last, first, ...more] = name.split(', '); return first && !more.length ? `${first.replace(/\s*\(.*\)$/, '')} ${last}` : name; };
 
+let catalogue = null; // a promise of every book: { id, title, authors, languages, topics, words }
+function loadCatalogue() {
+  catalogue ||= (async () => {
+    const file = await fetch(new URL('books/catalog.bin', location.href));
+    if (!file.ok) throw new Error(`HTTP ${file.status}`);
+    const text = await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).text();
+    return text.split('\n').slice(1).map(line => {
+      const [id, title, authors, languages, topics] = line.split('\t');
+      return { id: Number(id), title, authors, languages, topics, words: '' };
+    });
+  })();
+  catalogue.catch(() => { catalogue = null; });
+  return catalogue;
+}
+
+// Plain lower-case words, each after a space: "Les Misérables" → " les miserables"
+const plainWords = text => (' ' + text.normalize('NFD').replace(/[\p{M}'’]/gu, '').toLowerCase()).replace(/[^\p{L}\p{N}]+/gu, ' ').trimEnd();
+
+// The books that have every word asked for, as the start of a word in the title or an author's
+// name. First come the author's own books and those whose title starts with it, the best known
+// first; then those with it in the title; then the rest.
+function searchCatalogue(books, query) {
+  const phrase = plainWords(query), words = phrase.split(' ').filter(Boolean).map(word => ' ' + word);
+  if (!words.length) return books;
+  const found = [[], [], []];
+  for (const item of books) {
+    item.words ||= plainWords(item.title) + ' |' + plainWords(item.authors) + ' ';
+    if (!words.every(word => item.words.includes(word))) continue;
+    const [title, authors] = item.words.split(' |');
+    found[title.startsWith(phrase) || words.every(word => authors.includes(word + ' ')) ? 0 : title.includes(phrase) ? 1 : 2].push(item);
+  }
+  return found.flat();
+}
+
 async function findFree(more = false) {
   const run = ++free.run;
-  const url = new URL(GUTENDEX);
-  if (free.query) url.searchParams.set('search', free.query); else if (free.topic) url.searchParams.set('topic', free.topic);
-  if (free.lang) url.searchParams.set('languages', free.lang);
-  url.searchParams.set('mime_type', 'application/epub');
-  free.state = 'loading';
-  if (!more) { free.books = []; free.next = null; }
-  drawFree();
-  try {
-    const response = await fetch(more ? httpsOf(free.next) : url.href);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = await response.json();
-    if (run !== free.run) return;
-    const seen = new Set(free.books.map(b => b.id));
-    free.books.push(...data.results.filter(b => b.formats?.['application/epub+zip'] && !seen.has(b.id)).map(b => ({
-      id: b.id, title: b.title, authors: (b.authors || []).map(a => nameInOrder(a.name)), epub: httpsOf(b.formats['application/epub+zip']),
-      cover: b.formats['image/jpeg'] ? httpsOf(b.formats['image/jpeg']) : '',
-    })));
-    free.next = data.next;
-    free.state = 'ready';
-  } catch (err) {
-    if (run !== free.run) return;
-    console.warn('Could not reach the catalogue', err);
-    free.state = 'failed';
+  if (!more) {
+    free.state = 'loading';
+    free.books = [];
+    free.next = false;
+    drawFree();
+    try {
+      const books = (await loadCatalogue()).filter(b => (!free.lang || b.languages.split(' ').includes(free.lang)) && (free.query || b.topics.includes(free.topic)));
+      if (run !== free.run) return;
+      free.found = searchCatalogue(books, free.query);
+    } catch (err) {
+      if (run !== free.run) return;
+      console.warn('Could not load the catalogue', err);
+      free.state = 'failed';
+      return drawFree();
+    }
   }
+  const from = free.books.length;
+  free.books.push(...free.found.slice(from, from + FREE_PAGE).map(({ id, title, authors }) => ({
+    id, title, authors: authors.split('; ').filter(Boolean).map(nameInOrder),
+    epub: `https://www.gutenberg.org/ebooks/${id}.epub.images`, cover: `https://www.gutenberg.org/cache/epub/${id}/pg${id}.cover.medium.jpg`,
+  })));
+  free.next = free.books.length < free.found.length;
+  free.state = 'ready';
   drawFree();
 }
 
@@ -5751,7 +5784,7 @@ function renderFreeBooks() {
     search.setAttribute('aria-label', 'Search free books');
     let timer = 0;
     const go = () => { clearTimeout(timer); const q = search.value.trim(); if (q !== free.query) { free.query = q; drawTopics(); findFree(); } };
-    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(go, 600); });
+    search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(go, 250); });
     search.addEventListener('keydown', e => { if (e.key === 'Enter') { go(); search.blur(); } });
     const language = document.createElement('select');
     language.className = 'pill';
@@ -5785,8 +5818,8 @@ function drawFree() {
   if (!list) return;
   if (!free.books.length) { list.replaceChildren(); freeCards.clear(); }
   list.append(...free.books.slice(list.childElementCount).map(freeCard));
-  if (free.state === 'loading') status.replaceChildren(free.books.length ? 'Loading more…' : 'Looking for books…');
-  else if (free.state === 'failed') status.replaceChildren('The list of books couldn’t be loaded. Check the internet connection. ', pill('Try again', () => findFree(!!free.next)));
+  if (free.state === 'loading') status.replaceChildren('Looking for books…');
+  else if (free.state === 'failed') status.replaceChildren('The list of books couldn’t be loaded. ', pill('Try again', () => findFree()));
   else if (!free.books.length) status.replaceChildren('No books match.');
   else status.replaceChildren(...(free.next ? [pill('Show more', () => findFree(true))] : []));
 }

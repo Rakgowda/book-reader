@@ -68,32 +68,25 @@ await part('The app', async () => {
   await connect();
   await until('document.readyState === "complete" && typeof openHomeTab === "function"');
   check('the app’s plugin is there', await run('return !!androidApp'), await run('return navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0]'));
-
 });
 
-await part('Free books, from the real catalogue and Project Gutenberg', async () => {
-  // How each server answers the app, asked through the phone's own networking and through the page
-  for (const [name, url] of [['catalogue', 'https://gutendex.com/books/?languages=en&mime_type=application%2Fepub'], ['catalogue, bare', 'https://gutendex.com/books/'], ['Gutenberg', 'https://www.gutenberg.org/ebooks/11.epub.images'], ['voices', 'https://huggingface.co/rhasspy/piper-voices/resolve/main/README.md']]) {
-    for (const how of ['fetch', 'webFetch']) {
-      console.log('     ', name, how, JSON.stringify(await run(`const t = Date.now(); try { const r = await ${how}(${JSON.stringify(url)}, { signal: AbortSignal.timeout(20000) }); const b = await r.blob(); return [r.status, r.headers.get('content-type'), b.size, (await b.slice(0, 160).text()).replace(/[^ -~]+/g, '.'), Date.now() - t + ' ms']; } catch (err) { return [String(err), Date.now() - t + ' ms']; }`)));
-    }
+await part('Free books, from Project Gutenberg', async () => {
+  // Asked through the phone's own networking
+  for (const url of ['https://www.gutenberg.org/ebooks/11.epub.images', 'https://www.gutenberg.org/cache/epub/11/pg11.cover.medium.jpg']) {
+    const answer = await run(`try { const r = await fetch('${url}'); return [r.status, r.headers.get('content-type'), (await r.blob()).size]; } catch (err) { return [String(err)]; }`);
+    check(`${url} answers`, answer[0] === 200, answer);
   }
   await run('openHomeTab("free")');
-  check('the catalogue answers', await until('free.state !== "loading"', 60) && await run('return free.books.length > 0'), await run('return [free.state, free.books.length, free.next, free.books.slice(0, 3)]'));
+  check('the list of books', await until('free.state !== "loading"', 60) && await run('return free.books.length === FREE_PAGE'), await run('return [free.state, free.found.length, free.books.slice(0, 4).map(b => b.title)]'));
   await wait(5000);
   picture('free-books');
   check('covers load', await run('return [...document.querySelectorAll("#free-list img")].some(img => img.naturalWidth > 0)'));
-  for (const topic of await run('return FREE_TOPICS.map(t => t[0]).filter(Boolean)')) {
-    await run(`free.topic = ${JSON.stringify(topic)}; free.query = ''; findFree()`);
-    check(`books about ${topic}`, await until('free.state !== "loading"', 60) && await run('return free.books.length > 0'), await run('return [free.state, free.books.length, free.books[0]?.title]'));
-  }
   await run('free.topic = ""; free.query = "alice wonderland carroll"; findFree()');
-  await until('free.state === "ready"', 60);
+  check('searching', await until('free.state === "ready" && free.books[0]?.id === 11', 20), await run('return free.books.slice(0, 4).map(b => [b.id, b.title, b.authors])'));
   await run('[...document.querySelectorAll("#free-list .pill")][0].click()');
   check('a free book downloads', await until('[...freeHere.values()].length', 90), await run('return [[...freeDownloads.values()], (await library.list()).map(b => [b.title, b.free])]'));
   await run('[...document.querySelectorAll("#free-list .pill")].find(b => b.textContent === "Read").click()');
   check('and opens', await until(OPEN, 60), await run('return [book?.title, book?.chapters.length, els.pageNo.textContent]'));
-
 });
 
 await part('Highlighting, the system’s voices and sharing', async () => {
@@ -117,7 +110,6 @@ await part('Highlighting, the system’s voices and sharing', async () => {
   check('the share sheet opens', /Chooser|ResolverActivity/.test(shell('dumpsys activity activities | grep -i -E "ResumedActivity|topResumed"')));
   shell('input keyevent KEYCODE_BACK');
   await wait(1500);
-
 });
 
 await part('Reading aloud', async () => {
@@ -125,9 +117,10 @@ await part('Reading aloud', async () => {
   check('a voice downloads and reads', await until('say.playing && say.unit && piper.playing && piper.sound.currentTime > 0', 240), await run('return [els.sayStatus.textContent, say.unit?.key]'));
   await wait(3000);
   picture('reading');
-  const session = () => shell('dumpsys media_session').split(/\n(?=\s*BookReader )/).find(part => part.includes(APP)) || '';
-  const state = () => session().match(/state=PlaybackState \{state=(\w+(?:\(\d\))?)/)?.[1];
-  check('the media session is playing', /PLAYING|^3/.test(state()), [state(), session().match(/description=.*/)?.[0]]);
+  const session = () => shell('dumpsys media_session').split(/\n(?=\s*BookReader )/).find(part => part.trimStart().startsWith('BookReader ')) || '';
+  const state = () => session().match(/state=PlaybackState \{state=(\w+)/)?.[1];
+  const playing = () => /^(PLAYING|3)$/.test(state()), paused = () => /^(PAUSED|2)$/.test(state());
+  check('the media session is playing', playing(), [state(), session().match(/description=.*/)?.[0]]);
   const service = shell(`dumpsys activity services ${APP}`);
   check('the service is in the foreground', /isForeground=true/.test(service), service.match(/isForeground=.*/)?.[0]);
 
@@ -142,16 +135,20 @@ await part('Reading aloud', async () => {
   let after = await place();
   check('reads on with the screen off', later(before, after) && await run('return say.playing'), [before, after, await run('return { hidden: document.hidden, page: els.pageNo.textContent }')]);
 
-  shell('cmd media_session dispatch pause');
-  await wait(1500);
-  check('a pause button pauses it', !(await run('return say.playing')) && /PAUSED|^2/.test(state()), state());
-  shell('cmd media_session dispatch play');
-  await wait(3000);
-  check('a play button goes on, the screen still off', await run('return say.playing && !piper.sound.paused') && /PLAYING|^3/.test(state()), state());
+  // The buttons on headphones, in a car or on the lock screen. Skipping is tried while it's
+  // paused, when nothing else would move the place.
+  const press = async (button, ms = 2500) => { shell(`cmd media_session dispatch ${button}`); await wait(ms); };
+  await press('pause');
+  check('the pause button pauses it', !await run('return say.playing') && await run('return piper.sound.paused'), await run('return say.playing'));
+  check('and the lock screen says so', paused(), state());
   before = await place();
-  shell('cmd media_session dispatch next');
-  await wait(4000);
-  check('a next button skips a sentence', later(before, await place()), [before, await place()]);
+  await press('next');
+  after = await place();
+  check('the next button skips a sentence', later(before, after), [before, after]);
+  await press('previous');
+  check('the previous button goes back', JSON.stringify(await place()) === JSON.stringify(before), [after, await place()]);
+  await press('play', 5000);
+  check('the play button goes on, the screen still off', await run('return say.playing && !piper.sound.paused && piper.sound.currentTime > 0') && playing(), [state(), await run('return document.hidden')]);
 
   shell('input keyevent KEYCODE_WAKEUP');
   await wait(2000);
@@ -173,7 +170,6 @@ await part('Reading aloud', async () => {
   await run('setSleep("chapter"); closePlayer()');
   await wait(2000);
   check('closing the player ends the service', !/isForeground=true/.test(shell(`dumpsys activity services ${APP}`)));
-
 });
 
 await part('Stats', async () => {

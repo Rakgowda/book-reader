@@ -1,4 +1,4 @@
-// The phone apps are built from www/: a copy of the reader page, its dictionary, the PDF reader
+// The phone apps are built from www/: a copy of the reader page, its list of free books, its dictionary, the PDF reader
 // and the voice and translation code, made fresh before each sync.
 import { cpSync, mkdirSync, rmSync } from 'node:fs';
 
@@ -7,5 +7,5 @@ const www = new URL('www/', root);
 rmSync(www, { recursive: true, force: true });
 mkdirSync(www);
 cpSync(new URL('index.html', root), new URL('index.html', www));
-for (const dir of ['dictionary/', 'pdfjs/', 'speech/', 'translate/']) cpSync(new URL(dir, root), new URL(dir, www), { recursive: true });
-console.log('Copied index.html, dictionary/, pdfjs/, speech/ and translate/ to www/');
+for (const dir of ['books/', 'dictionary/', 'pdfjs/', 'speech/', 'translate/']) cpSync(new URL(dir, root), new URL(dir, www), { recursive: true });
+console.log('Copied index.html, books/, dictionary/, pdfjs/, speech/ and translate/ to www/');

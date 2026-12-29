@@ -99,7 +99,7 @@ To update them, change the `onnxruntime-web` or `phonemizer` version in `package
 
 ## Free books
 
-The list comes from [Gutendex](https://gutendex.com/), an open catalogue of Project Gutenberg's books, and the covers and EPUB files from Project Gutenberg itself. Its server doesn't let other web pages download its files, so on the web the **Download** button saves the file as any link does. The desktop app is allowed to download them, and the phone apps do it through the app rather than the web view. The books are out of copyright in the United States; elsewhere, check the law where you are.
+The list, `books/catalog.bin`, comes with the reader, so looking through it is quick and works offline. `node scripts/make-catalog.mjs` makes a new one from [the catalogue Project Gutenberg publishes](https://www.gutenberg.org/ebooks/offline_catalogs.html). The covers and EPUB files come from Project Gutenberg when you ask for them. Its server doesn't let other web pages download its files, so on the web the **Download** button saves the file as any link does. The desktop app is allowed to download them, and the phone apps do it through the app rather than the web view. The books are out of copyright in the United States; elsewhere, check the law where you are.
 
 ## Translation
 

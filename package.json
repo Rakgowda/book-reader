@@ -39,6 +39,7 @@
     },
     "files": [
       "index.html",
+      "books/**",
       "dictionary/**",
       "pdfjs/**",
       "speech/**",

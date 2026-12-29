@@ -1,4 +1,4 @@
-# Tries the Android app in an emulator, over the real internet: free books, a voice, reading with
+# Tries the Android app in an emulator, over the real internet: a free book, a voice, reading with
 # the screen off and the lock screen's controls (scripts/check-android.mjs). Run it from the
 # Actions tab. Screenshots are under the run's "Artifacts".
 name: Check the Android app
@@ -55,12 +55,6 @@ jobs:
             sleep 3
           done
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-      - name: Ask the book servers from here too
-        run: |
-          for url in 'https://gutendex.com/books/?languages=en&mime_type=application%2Fepub' https://www.gutenberg.org/ebooks/11.epub.images; do
-            curl -sSL -m 30 -o answer -w '%{http_code} %{content_type} %{size_download} bytes, %{time_total} s, %{url_effective}\n' "$url" || true
-            head -c 200 answer | tr -c '[:print:]' '.'; echo
-          done
       - run: node scripts/check-android.mjs android/app/build/outputs/apk/debug/app-debug.apk android-check
       - uses: actions/upload-artifact@v5
         if: always()

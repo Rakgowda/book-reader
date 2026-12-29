@@ -10,7 +10,7 @@ const { pathToFileURL } = require('node:url');
 const ROOT = path.join(__dirname, '..');
 const PAGE = 'app://reader/index.html';
 const SITE = 'https://rakgowda.github.io/book-reader/';
-const SERVED = /^\/(index\.html|dictionary\/[a-z_]\.json|(pdfjs|speech|translate)\/[\w.-]+(\/[\w.-]+)?)$/;
+const SERVED = /^\/(index\.html|books\/catalog\.bin|dictionary\/[a-z_]\.json|(pdfjs|speech|translate)\/[\w.-]+(\/[\w.-]+)?)$/;
 // Mozilla's translation models. Its server lets only Mozilla's own pages download them, but the
 // app is no web page, so it lets the reader page download them too.
 const MOZILLA_MODELS = 'https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/*';
@@ -181,7 +181,7 @@ if (!app.requestSingleInstanceLock()) {
       const headers = Object.fromEntries(Object.entries(details.responseHeaders || {}).filter(([name]) => name.toLowerCase() !== 'access-control-allow-origin'));
       callback({ responseHeaders: { ...headers, 'Access-Control-Allow-Origin': ['app://reader'] } });
     });
-    // The page, the dictionary's files, the PDF reader's and the voice and translation code;
+    // The page, the list of free books, the dictionary's files, the PDF reader's and the voice and translation code;
     // nothing else of the app is served.
     protocol.handle('app', async request => {
       const { host, pathname } = new URL(request.url);
