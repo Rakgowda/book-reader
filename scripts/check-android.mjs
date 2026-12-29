@@ -2,7 +2,7 @@
 // a voice, reads aloud with the screen off, and uses the lock screen's controls.
 //   node scripts/check-android.mjs path/to/app-debug.apk [folder for screenshots]
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const [apk, out = 'android-check'] = process.argv.slice(2);
@@ -55,16 +55,31 @@ async function until(condition, seconds = 30) {
 
 /* ----- The checks ----- */
 
-try {
+// One part going wrong doesn't keep the others from running.
+async function part(name, checks) {
+  console.log(`\n${name}`);
+  try { await checks(); } catch (err) { check(`${name}: finished`, false, String(err.stack || err).slice(0, 600)); picture(`stopped-${name.replace(/\W+/g, '-')}`); }
+}
+const OPEN = 'currentPath && pendingTurns === 0 && copiesReady() && paging';
+
+await part('The app', async () => {
   adb('install', '-r', apk);
   shell(`am start -W -n ${APP}/.MainActivity`);
   await connect();
   await until('document.readyState === "complete" && typeof openHomeTab === "function"');
   check('the app’s plugin is there', await run('return !!androidApp'), await run('return navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0]'));
 
-  // Free books, from the real catalogue and Project Gutenberg
+});
+
+await part('Free books, from the real catalogue and Project Gutenberg', async () => {
+  // How each server answers the app, asked through the phone's own networking and through the page
+  for (const [name, url] of [['catalogue', 'https://gutendex.com/books/?languages=en&mime_type=application%2Fepub'], ['catalogue, bare', 'https://gutendex.com/books/'], ['Gutenberg', 'https://www.gutenberg.org/ebooks/11.epub.images'], ['voices', 'https://huggingface.co/rhasspy/piper-voices/resolve/main/README.md']]) {
+    for (const how of ['fetch', 'webFetch']) {
+      console.log('     ', name, how, JSON.stringify(await run(`const t = Date.now(); try { const r = await ${how}(${JSON.stringify(url)}, { signal: AbortSignal.timeout(20000) }); const b = await r.blob(); return [r.status, r.headers.get('content-type'), b.size, (await b.slice(0, 160).text()).replace(/[^ -~]+/g, '.'), Date.now() - t + ' ms']; } catch (err) { return [String(err), Date.now() - t + ' ms']; }`)));
+    }
+  }
   await run('openHomeTab("free")');
-  check('the catalogue answers', await until('free.state === "ready" && free.books.length', 60), await run('return [free.state, free.books.length, free.next, free.books.slice(0, 3)]'));
+  check('the catalogue answers', await until('free.state !== "loading"', 60) && await run('return free.books.length > 0'), await run('return [free.state, free.books.length, free.next, free.books.slice(0, 3)]'));
   await wait(5000);
   picture('free-books');
   check('covers load', await run('return [...document.querySelectorAll("#free-list img")].some(img => img.naturalWidth > 0)'));
@@ -77,9 +92,16 @@ try {
   await run('[...document.querySelectorAll("#free-list .pill")][0].click()');
   check('a free book downloads', await until('[...freeHere.values()].length', 90), await run('return [[...freeDownloads.values()], (await library.list()).map(b => [b.title, b.free])]'));
   await run('[...document.querySelectorAll("#free-list .pill")].find(b => b.textContent === "Read").click()');
-  check('and opens', await until('currentPath && pendingTurns === 0 && copiesReady() && paging', 60), await run('return [book?.title, book?.chapters.length, els.pageNo.textContent]'));
+  check('and opens', await until(OPEN, 60), await run('return [book?.title, book?.chapters.length, els.pageNo.textContent]'));
 
-  // Highlighting and the system's voices
+});
+
+await part('Highlighting, the system’s voices and sharing', async () => {
+  if (!await run('return !!book')) {
+    const mine = readFileSync(new URL('check-book.epub', import.meta.url)).toString('base64');
+    await run(`openFile(new File([Uint8Array.from(atob('${mine}'), c => c.charCodeAt(0))], 'check-book.epub'))`);
+    check('a book of my own opens', await until(OPEN), await run('return book?.title'));
+  }
   await run(`for (let i = 0; i < 4; i++) { await goChapter(1); }`);
   await until('pendingTurns === 0 && copiesReady()');
   await run(`const { text } = textIn(main.doc.body), start = firstOnScreen().start, at = start + text.slice(start).search(/\\b[a-z]{5,}\\b/), word = text.slice(at).match(/^[a-z]+/)[0];
@@ -96,7 +118,9 @@ try {
   shell('input keyevent KEYCODE_BACK');
   await wait(1500);
 
-  // Reading aloud
+});
+
+await part('Reading aloud', async () => {
   await run('els.listenBtn.click(); [...document.querySelectorAll(".voice")].find(v => v.textContent.includes("Lessac")).querySelector(".voice-pick").click()');
   check('a voice downloads and reads', await until('say.playing && say.unit && piper.playing && piper.sound.currentTime > 0', 240), await run('return [els.sayStatus.textContent, say.unit?.key]'));
   await wait(3000);
@@ -150,17 +174,17 @@ try {
   await wait(2000);
   check('closing the player ends the service', !/isForeground=true/.test(shell(`dumpsys activity services ${APP}`)));
 
-  // What it counted
+});
+
+await part('Stats', async () => {
   await run('showLibrary(); openHomeTab("stats")');
   await wait(1500);
   check('reading time was counted', await run('return today().ms > 60000'), await run('return spellTime(today().ms)'));
   picture('stats');
-} catch (err) {
-  check('finished', false, String(err.stack || err));
-  picture('at-the-end');
-}
+});
+
 const crashes = adb('logcat', '-d', '-b', 'crash').split('\n').filter(line => line.includes(APP) || /FATAL|Exception/.test(line));
 check('no crashes', !crashes.some(line => line.includes(APP)), crashes.slice(0, 12));
 writeFileSync(path.join(out, 'log.txt'), adb('logcat', '-d').split('\n').filter(line => /Capacitor|chromium|bookreader|ReadingService|ActivityManager.*FGS|AndroidRuntime/.test(line)).slice(-1500).join('\n'));
-console.log(failed ? `${failed} failed` : 'All good');
+console.log(failed ? `\n${failed} failed` : '\nAll good');
 process.exit(failed ? 1 : 0);
