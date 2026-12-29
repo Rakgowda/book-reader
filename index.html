@@ -2495,7 +2495,9 @@ async function downloadVoice(voice) {
     try {
       const config = await (await fetch(voice.config, { signal: controller.signal })).json();
       const model = await fetchWithProgress(voice.model, controller.signal, p => {
+        const before = Math.round(entry.progress * 100);
         entry.progress = p;
+        if (Math.round(p * 100) === before) return; // shown in whole percent
         if (els.voices.matches(':popover-open')) renderVoices();
         if (say.waitingFor === voice.key) sayStatus(`Downloading ${voice.label} · ${Math.round(p * 100)}%`);
       });
