@@ -188,8 +188,10 @@
   .setting-note { margin: .45rem 0 0; font-size: .78rem; color: var(--muted); }
 
   /* ---------- Library: the books you've opened and the books found on this device, on shelves ---------- */
-  .welcome.has-books { place-items: start center; }
-  .welcome.has-books .welcome-inner { width: min(72rem, 100%); justify-items: stretch; gap: 1.1rem; }
+  /* Grid columns of minmax(0, 1fr), not auto: a shelf's row of books scrolls inside the page's width,
+     instead of making the page as wide as the row. */
+  .welcome.has-books { grid-template-columns: minmax(0, 1fr); place-items: start center; }
+  .welcome.has-books .welcome-inner { grid-template-columns: minmax(0, 1fr); width: min(72rem, 100%); min-width: 0; justify-items: stretch; gap: 1.1rem; }
   .welcome:not(.has-books) :is(.home-head, .home-tools, .shelves) { display: none; }
   .welcome.has-books :is(.title-page, .scan-first) { display: none; }
   .home-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; }
@@ -201,6 +203,14 @@
   }
   .pill:hover:not(:disabled) { border-color: color-mix(in srgb, var(--ink) 40%, transparent); }
   .pill.solid { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  @media (max-width: 560px) { /* the buttons share a row under the title */
+    .home-actions { flex: 1 1 100%; }
+    .home-actions .pill { flex: 1 1 auto; padding: .5rem .7rem; font-size: .84rem; }
+  }
+  @media (max-width: 480px) { /* on phones, back to the book on a row of its own; the others share one */
+    .home-actions #back-btn { flex-basis: 100%; }
+    .home-actions .pill:not(#back-btn) { flex: 1 1 0; }
+  }
   .pill:disabled { opacity: .6; cursor: progress; }
   .scan-status { margin: 0; max-width: 40rem; text-align: center; color: var(--muted); font-size: .88rem; }
   .welcome.has-books .scan-status { text-align: left; margin-top: -.4rem; }
@@ -223,24 +233,28 @@
     border-radius: 999px; background: var(--paper);
   }
   .welcome.has-books .error { max-width: none; text-align: left; }
-  .shelves { display: grid; gap: 1.6rem; padding-bottom: 1rem; }
+  .shelves { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.6rem; padding-bottom: 1rem; }
+  .shelves > section { min-width: 0; }
   .shelf-head { display: flex; align-items: baseline; gap: .55rem; margin: 0 0 .7rem; }
   .shelf-head h2 { min-width: 0; margin: 0; font: 400 1.2rem/1.25 var(--serif); overflow-wrap: anywhere; }
+  .shelf-path { margin: 0 0 .1rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: .72rem/1.3 var(--sans); color: var(--muted); }
   .shelf-head small { color: var(--muted); font-size: .8rem; }
   .shelf-head button { margin-left: auto; border: 0; background: none; padding: .2rem .4rem; color: var(--accent); font-size: .85rem; white-space: nowrap; }
   .shelves-none { margin: 0; color: var(--muted); }
   /* Covers stand on a plank; titles go underneath. Each book carries its piece of the plank, so a
-     shelf shown in full, over several rows, has a plank under each row. */
+     shelf shown in full, over several rows, has a plank under each row. The row reaches past the
+     text column by a book's side padding, so the covers line up with the shelf's name. */
   .books {
-    --cover-w: 6.4rem; --cover-h: calc(var(--cover-w) * 1.5);
+    --cover-w: 6.4rem; --cover-h: calc(var(--cover-w) * 1.5); --side: .8rem;
     --plank: color-mix(in srgb, var(--desk), var(--ink) 13%); --plank-edge: color-mix(in srgb, var(--desk), var(--ink) 24%);
-    list-style: none; margin: 0 calc(-1 * var(--inset-left, 0px)) 0 0; padding: 0 0 .4rem; display: flex;
-    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: thin;
+    list-style: none; min-width: 0; margin: 0 calc(-1 * var(--side)); padding: 0 0 .4rem; display: flex;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scroll-padding-inline: 0; scrollbar-width: thin;
   }
   @media (min-width: 720px) { .books { --cover-w: 7.4rem; } }
-  .books.all { flex-wrap: wrap; overflow: visible; row-gap: 1.3rem; }
+  /* In full, books fill each row edge to edge, so the planks do too. */
+  .books.all { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--cover-w) + 2 * var(--side)), 1fr)); overflow: visible; row-gap: 1.3rem; }
   .books li {
-    position: relative; flex: none; width: calc(var(--cover-w) + 1.6rem); padding: .35rem .8rem 0; scroll-snap-align: start;
+    position: relative; flex: none; width: calc(var(--cover-w) + 2 * var(--side)); padding: .35rem var(--side) 0; scroll-snap-align: start;
     background: linear-gradient(to bottom, transparent calc(var(--cover-h) + .35rem), var(--plank) 0, var(--plank) calc(var(--cover-h) + .85rem),
                 var(--plank-edge) 0, var(--plank-edge) calc(var(--cover-h) + 1.05rem), transparent 0) no-repeat;
   }
@@ -274,10 +288,11 @@
   .book-meta { display: block; margin-top: .1rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .72rem; color: var(--muted); }
   .book-card[aria-current] .book-name { color: var(--accent); }
   .remove-book {
-    position: absolute; top: 0; right: .25rem; width: 1.6rem; height: 1.6rem; padding: 0; border: 0; border-radius: 50%;
+    position: absolute; top: 0; left: calc(var(--side) + var(--cover-w) - 1.1rem); width: 1.6rem; height: 1.6rem; padding: 0; border: 0; border-radius: 50%;
     background: var(--paper); color: var(--muted); box-shadow: 0 .2rem .5rem -.1rem var(--shadow); font-size: 1rem; line-height: 1;
     opacity: 0; transition: opacity .15s;
   }
+  .books.all li { width: auto; }
   .books li:hover .remove-book, .remove-book:focus-visible { opacity: 1; }
   .remove-book:hover { color: var(--danger); }
   @media (hover: none) { .remove-book { opacity: .9; } }
@@ -2385,7 +2400,8 @@ async function renderLibrary() {
     if (!folders.has(item.folder)) folders.set(item.folder, []);
     folders.get(item.folder).push({ item, record, title });
   }
-  for (const [folder, books] of [...folders].sort((a, b) => collator.compare(a[0], b[0]))) {
+  const shelfName = folder => folder.slice(folder.lastIndexOf(' / ') + 1);
+  for (const [folder, books] of [...folders].sort((a, b) => collator.compare(shelfName(a[0]), shelfName(b[0])) || collator.compare(a[0], b[0]))) {
     books.sort((a, b) => collator.compare(a.title, b.title));
     shelves.push(shelf(folder, books.map(({ item, record, title }) => {
       const size = item.size >= 1048576 ? `${(item.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(item.size / 1024))} KB`;
@@ -2403,7 +2419,9 @@ async function renderLibrary() {
   els.shelves.replaceChildren(...shelves);
 }
 
-function shelf(name, cards) {
+// A folder's shelf is named after the folder, with the folders it's in written small above.
+function shelf(folder, cards) {
+  const parts = folder.split(' / '), name = parts.pop();
   const section = document.createElement('section');
   const head = document.createElement('div');
   head.className = 'shelf-head';
@@ -2412,20 +2430,26 @@ function shelf(name, cards) {
   const count = document.createElement('small');
   count.textContent = cards.length;
   head.append(title, count);
+  if (parts.length) {
+    const path = document.createElement('p');
+    path.className = 'shelf-path';
+    path.textContent = parts.join(' › ');
+    section.append(path);
+  }
   const list = document.createElement('ul');
   list.className = 'books';
-  list.setAttribute('aria-label', name);
+  list.setAttribute('aria-label', folder);
   list.append(...cards);
   if (cards.length > 6) {
     const all = document.createElement('button');
     all.type = 'button';
     const update = () => {
-      const open = openShelves.has(name);
+      const open = openShelves.has(folder);
       list.classList.toggle('all', open);
       all.textContent = open ? 'Show less' : 'Show all';
       all.setAttribute('aria-expanded', open);
     };
-    all.addEventListener('click', () => { if (openShelves.has(name)) openShelves.delete(name); else openShelves.add(name); update(); });
+    all.addEventListener('click', () => { if (openShelves.has(folder)) openShelves.delete(folder); else openShelves.add(folder); update(); });
     update();
     head.append(all);
   }
