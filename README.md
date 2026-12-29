@@ -40,10 +40,12 @@ The same reader also comes as an app, built from this `index.html`:
 Every change is built on GitHub: open the **Actions** tab, pick the latest **Build apps** run, and download from **Artifacts**:
 
 - `desktop-Windows` (installer), `desktop-macOS` (`.dmg` for Apple silicon and Intel), `desktop-Linux` (AppImage and `.deb`)
-- `android-apk`: install it on a phone that allows apps from outside the Play Store
+- `android-apk`: install it on a phone that allows apps from outside the Play Store. It's signed with the app's permanent key, so it installs over the last version and keeps your books
 - `ios-simulator-app`: runs in Xcode's iOS Simulator only
 
-The builds aren't signed. On Windows, choose **More info › Run anyway**. On macOS, open the app once, then choose **Open Anyway** under **System Settings › Privacy & Security**. To put the app on a real iPhone, or in the App Store or Play Store, it has to be signed with your own Apple or Google developer account (in Xcode or Android Studio).
+The desktop builds aren't signed. On Windows, choose **More info › Run anyway**. On macOS, open the app once, then choose **Open Anyway** under **System Settings › Privacy & Security**. To put the app on a real iPhone, or in the App Store or Play Store, it has to be signed with your own Apple or Google developer account (in Xcode or Android Studio).
+
+The Android key is in the repository's `ANDROID_SIGNING_KEY` secret (**Settings › Secrets and variables › Actions**), and `scripts/build-apk.sh` signs with it. Keep a copy somewhere safe: GitHub doesn't show a secret again, and without the key no new version can be installed over the old one. A build without the secret, such as a fork's, is named `android-apk-temporary-key`.
 
 ### Building them yourself
 

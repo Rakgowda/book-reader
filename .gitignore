@@ -3,3 +3,9 @@
 node_modules/
 dist/
 www/
+
+# Signing keys, which must never be committed
+*.p12
+*.jks
+*.keystore
+ANDROID_SIGNING_KEY*

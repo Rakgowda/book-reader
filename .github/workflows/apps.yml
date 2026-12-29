@@ -69,11 +69,14 @@ jobs:
           java-version: 21
       - run: npm ci
       - run: node scripts/copy-web.mjs && npx cap sync android
-      - run: ./gradlew assembleDebug
-        working-directory: android
+      - name: Build and sign the APK
+        id: apk
+        run: scripts/build-apk.sh
+        env:
+          ANDROID_SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
       - uses: actions/upload-artifact@v5
         with:
-          name: android-apk
+          name: ${{ steps.apk.outputs.name }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 

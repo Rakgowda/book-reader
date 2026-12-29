@@ -22,8 +22,26 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // The app's permanent key, when scripts/build-apk.sh has it. Otherwise the debug build gets this
+    // computer's own debug key.
+    def signingKey = System.getenv('SIGNING_KEY_FILE')
+    signingConfigs {
+        if (signingKey) {
+            permanent {
+                storeFile file(signingKey)
+                storeType 'PKCS12'
+                storePassword System.getenv('SIGNING_KEY_PASSWORD')
+                keyAlias 'book-reader'
+                keyPassword System.getenv('SIGNING_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (signingKey) signingConfig signingConfigs.permanent
+        }
         release {
+            if (signingKey) signingConfig signingConfigs.permanent
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
