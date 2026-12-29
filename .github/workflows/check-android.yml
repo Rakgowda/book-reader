@@ -1,0 +1,55 @@
+# Tries the Android app in an emulator, over the real internet: free books, a voice, reading with
+# the screen off and the lock screen's controls (scripts/check-android.mjs). Run it from the
+# Actions tab. Screenshots are under the run's "Artifacts".
+name: Check the Android app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - scripts/check-android.mjs
+      - .github/workflows/check-android.yml
+
+permissions:
+  contents: read
+
+jobs:
+  emulator:
+    name: Android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      IMAGE: system-images;android-36;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: node scripts/copy-web.mjs && npx cap sync android
+      - run: ./gradlew assembleDebug
+        working-directory: android
+      - name: Start an emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          TOOLS="$ANDROID_HOME/cmdline-tools/latest/bin"
+          yes | "$TOOLS/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          echo no | "$TOOLS/avdmanager" create avd -n check -k "$IMAGE" -d pixel_7
+          nohup "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -cores 4 -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - run: node scripts/check-android.mjs android/app/build/outputs/apk/debug/app-debug.apk android-check
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: android-check
+          path: |
+            android-check
+            emulator.log

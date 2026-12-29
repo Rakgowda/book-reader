@@ -1,0 +1,163 @@
+// Tries the Android app on a running emulator, over the real internet: downloads a free book and
+// a voice, reads aloud with the screen off, and uses the lock screen's controls.
+//   node scripts/check-android.mjs path/to/app-debug.apk [folder for screenshots]
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+const [apk, out = 'android-check'] = process.argv.slice(2);
+const APP = 'io.github.rakgowda.bookreader';
+mkdirSync(out, { recursive: true });
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const adb = (...args) => execFileSync('adb', args, { maxBuffer: 1 << 28 }).toString();
+const shell = command => adb('shell', command);
+const picture = name => writeFileSync(path.join(out, name + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 }));
+
+let failed = 0;
+function check(name, passed, detail) {
+  if (!passed) failed++;
+  console.log(passed ? 'ok   ' : 'FAIL ', name, detail === undefined ? '' : JSON.stringify(detail));
+}
+
+/* ----- The page in the app, through the web view's debugging port ----- */
+
+let socket, calls, lastId = 0;
+async function connect() {
+  let page = null;
+  for (let i = 0; i < 60 && !page; i++) {
+    await wait(1000);
+    try {
+      adb('forward', 'tcp:9222', `localabstract:webview_devtools_remote_${shell(`pidof ${APP}`).trim()}`);
+      page = (await (await fetch('http://127.0.0.1:9222/json')).json()).find(target => target.type === 'page');
+    } catch {}
+  }
+  if (!page) throw new Error('The app’s page never appeared');
+  socket = new WebSocket(page.webSocketDebuggerUrl);
+  calls = new Map();
+  await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+  socket.onmessage = message => {
+    const data = JSON.parse(message.data);
+    calls.get(data.id)?.(data);
+    if (data.method === 'Runtime.exceptionThrown') check('no errors in the page', false, data.params.exceptionDetails.exception?.description);
+  };
+  await send('Runtime.enable');
+}
+const send = (method, params = {}) => new Promise(resolve => { calls.set(++lastId, resolve); socket.send(JSON.stringify({ id: lastId, method, params })); });
+async function run(code) {
+  const { result } = await send('Runtime.evaluate', { expression: `(async () => { ${code} })()`, awaitPromise: true, returnByValue: true, userGesture: true });
+  if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+  return result.result.value;
+}
+async function until(condition, seconds = 30) {
+  for (let end = Date.now() + seconds * 1000; Date.now() < end; await wait(300)) if (await run(`return !!(${condition})`)) return true;
+  return false;
+}
+
+/* ----- The checks ----- */
+
+try {
+  adb('install', '-r', apk);
+  shell(`am start -W -n ${APP}/.MainActivity`);
+  await connect();
+  await until('document.readyState === "complete" && typeof openHomeTab === "function"');
+  check('the app’s plugin is there', await run('return !!androidApp'), await run('return navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0]'));
+
+  // Free books, from the real catalogue and Project Gutenberg
+  await run('openHomeTab("free")');
+  check('the catalogue answers', await until('free.state === "ready" && free.books.length', 60), await run('return [free.state, free.books.length, free.next, free.books.slice(0, 3)]'));
+  await wait(5000);
+  picture('free-books');
+  check('covers load', await run('return [...document.querySelectorAll("#free-list img")].some(img => img.naturalWidth > 0)'));
+  for (const topic of await run('return FREE_TOPICS.map(t => t[0]).filter(Boolean)')) {
+    await run(`free.topic = ${JSON.stringify(topic)}; free.query = ''; findFree()`);
+    check(`books about ${topic}`, await until('free.state !== "loading"', 60) && await run('return free.books.length > 0'), await run('return [free.state, free.books.length, free.books[0]?.title]'));
+  }
+  await run('free.topic = ""; free.query = "alice wonderland carroll"; findFree()');
+  await until('free.state === "ready"', 60);
+  await run('[...document.querySelectorAll("#free-list .pill")][0].click()');
+  check('a free book downloads', await until('[...freeHere.values()].length', 90), await run('return [[...freeDownloads.values()], (await library.list()).map(b => [b.title, b.free])]'));
+  await run('[...document.querySelectorAll("#free-list .pill")].find(b => b.textContent === "Read").click()');
+  check('and opens', await until('currentPath && pendingTurns === 0 && copiesReady() && paging', 60), await run('return [book?.title, book?.chapters.length, els.pageNo.textContent]'));
+
+  // Highlighting and the system's voices
+  await run(`for (let i = 0; i < 4; i++) { await goChapter(1); }`);
+  await until('pendingTurns === 0 && copiesReady()');
+  await run(`const { text } = textIn(main.doc.body), start = firstOnScreen().start, at = start + text.slice(start).search(/\\b[a-z]{5,}\\b/), word = text.slice(at).match(/^[a-z]+/)[0];
+    main.doc.getSelection().addRange(rangeOf(main.doc, { start: at, end: at + word.length, text: word })); checkSelection();`);
+  await wait(2500);
+  picture('card');
+  check('a voice for English', await run('return canHear("en")'), await run('return { hearButton: !els.hearWord.hidden, word: cardText }'));
+  check('says a word', await run('return Promise.race([androidApp("speak", { text: cardText, lang: "en" }).then(() => true, e => e.message), new Promise(r => setTimeout(() => r("no answer in 20 s"), 20000))])') === true);
+  await run('addHighlight("yellow"); hideDefinition(true)');
+  await run('androidApp("share", { title: "Notes", text: notesAsText() })');
+  await wait(2500);
+  picture('share');
+  check('the share sheet opens', /Chooser|ResolverActivity/.test(shell('dumpsys activity activities | grep -i -E "ResumedActivity|topResumed"')));
+  shell('input keyevent KEYCODE_BACK');
+  await wait(1500);
+
+  // Reading aloud
+  await run('els.listenBtn.click(); [...document.querySelectorAll(".voice")].find(v => v.textContent.includes("Lessac")).querySelector(".voice-pick").click()');
+  check('a voice downloads and reads', await until('say.playing && say.unit && piper.playing && piper.sound.currentTime > 0', 240), await run('return [els.sayStatus.textContent, say.unit?.key]'));
+  await wait(3000);
+  picture('reading');
+  const session = () => shell('dumpsys media_session').split(/\n(?=\s*BookReader )/).find(part => part.includes(APP)) || '';
+  const state = () => session().match(/state=PlaybackState \{state=(\w+(?:\(\d\))?)/)?.[1];
+  check('the media session is playing', /PLAYING|^3/.test(state()), [state(), session().match(/description=.*/)?.[0]]);
+  const service = shell(`dumpsys activity services ${APP}`);
+  check('the service is in the foreground', /isForeground=true/.test(service), service.match(/isForeground=.*/)?.[0]);
+
+  const place = () => run('return [currentIndex, ...say.unit.key.split("/").slice(1).map(Number)]');
+  const later = (a, b) => b.findIndex((n, i) => n !== a[i]) >= 0 && b[b.findIndex((n, i) => n !== a[i])] > a[b.findIndex((n, i) => n !== a[i])];
+  let before = await place();
+  shell('input keyevent KEYCODE_SLEEP');
+  await wait(45000);
+  let after = await place();
+  check('reads on with the screen off', later(before, after) && await run('return say.playing'), [before, after, await run('return { hidden: document.hidden, page: els.pageNo.textContent }')]);
+
+  shell('cmd media_session dispatch pause');
+  await wait(1500);
+  check('a pause button pauses it', !(await run('return say.playing')) && /PAUSED|^2/.test(state()), state());
+  shell('cmd media_session dispatch play');
+  await wait(3000);
+  check('a play button goes on, the screen still off', await run('return say.playing && !piper.sound.paused') && /PLAYING|^3/.test(state()), state());
+  before = await place();
+  shell('cmd media_session dispatch next');
+  await wait(4000);
+  check('a next button skips a sentence', later(before, await place()), [before, await place()]);
+
+  shell('input keyevent KEYCODE_WAKEUP');
+  await wait(2000);
+  picture('lock-screen');
+  shell('wm dismiss-keyguard');
+  shell('am start -a android.settings.SETTINGS');
+  before = await place();
+  await wait(20000);
+  after = await place();
+  check('reads on behind another app', later(before, after), [before, after]);
+  shell('cmd statusbar expand-notifications');
+  await wait(2500);
+  picture('notification');
+  shell('cmd statusbar collapse');
+
+  shell(`am start -W -n ${APP}/.MainActivity`);
+  await wait(3000);
+  picture('back-in-the-app');
+  await run('setSleep("chapter"); closePlayer()');
+  await wait(2000);
+  check('closing the player ends the service', !/isForeground=true/.test(shell(`dumpsys activity services ${APP}`)));
+
+  // What it counted
+  await run('showLibrary(); openHomeTab("stats")');
+  await wait(1500);
+  check('reading time was counted', await run('return today().ms > 60000'), await run('return spellTime(today().ms)'));
+  picture('stats');
+} catch (err) {
+  check('finished', false, String(err.stack || err));
+  picture('at-the-end');
+}
+const crashes = adb('logcat', '-d', '-b', 'crash').split('\n').filter(line => line.includes(APP) || /FATAL|Exception/.test(line));
+check('no crashes', !crashes.some(line => line.includes(APP)), crashes.slice(0, 12));
+writeFileSync(path.join(out, 'log.txt'), adb('logcat', '-d').split('\n').filter(line => /Capacitor|chromium|bookreader|ReadingService|ActivityManager.*FGS|AndroidRuntime/.test(line)).slice(-1500).join('\n'));
+console.log(failed ? `${failed} failed` : 'All good');
+process.exit(failed ? 1 : 0);
