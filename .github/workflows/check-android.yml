@@ -5,11 +5,6 @@ name: Check the Android app
 
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/**']
-    paths:
-      - scripts/check-android.mjs
-      - .github/workflows/check-android.yml
 
 permissions:
   contents: read
