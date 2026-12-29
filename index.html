@@ -221,6 +221,27 @@
     opacity: 0; pointer-events: none; transform: translate(-50%, .5rem); transition: opacity .2s, transform .2s;
   }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  /* Dictionary: the meaning of a word you select, on a card above or below it */
+  .define {
+    position: absolute; z-index: 2; left: .75rem; width: min(26rem, calc(100% - 1.5rem)); max-height: 46%;
+    overflow-y: auto; overscroll-behavior: contain; padding: .75rem 1rem .6rem;
+    border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink);
+    box-shadow: 0 1rem 2.5rem -1rem var(--shadow);
+  }
+  .define.top { top: .75rem; }
+  .define.bottom { bottom: .75rem; }
+  .define-head { display: flex; align-items: baseline; gap: .5rem; }
+  .define-word { flex: 1; min-width: 0; margin: 0; font: 600 1.2rem/1.3 var(--serif); overflow-wrap: anywhere; }
+  .define-close { flex: none; border: 0; padding: 0 .25rem; background: none; font-size: 1.35rem; line-height: 1; color: var(--muted); }
+  .define-pos { margin: .6rem 0 0; font: 600 .7rem var(--sans); letter-spacing: .07em; text-transform: uppercase; color: var(--accent); }
+  .define-pos b { font-weight: 600; text-transform: none; letter-spacing: 0; font: italic 600 .9rem var(--serif); }
+  .define ol { margin: .25rem 0 0; padding-left: 1.3rem; }
+  .define li { margin: .25rem 0; font: 1rem/1.45 var(--serif); }
+  .define-example { display: block; color: var(--muted); font-style: italic; }
+  .define-note { margin: .5rem 0 .2rem; color: var(--muted); font: .95rem/1.45 var(--serif); }
+  .define-foot { display: flex; justify-content: space-between; gap: 1rem; margin-top: .6rem; padding-top: .45rem; border-top: 1px solid var(--rule); font-size: .75rem; color: var(--muted); }
+  .define-foot a { color: var(--accent); }
+
   .drop-overlay { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: color-mix(in srgb, var(--paper) 88%, transparent); font: 1.6rem var(--serif); }
   .drop-overlay span { padding: 1.5rem 2.25rem; border: 2px dashed var(--accent); border-radius: 12px; }
 
@@ -272,6 +293,14 @@
       </div>
       <div class="gutter"></div>
     </div>
+    <section class="define" id="define" aria-label="Dictionary" aria-live="polite" hidden>
+      <div class="define-head">
+        <h2 class="define-word" id="define-word"></h2>
+        <button class="define-close" id="define-close" type="button" aria-label="Close the dictionary">×</button>
+      </div>
+      <div id="define-body"></div>
+      <div class="define-foot"><span>WordNet 3.1</span><a id="define-more" target="_blank" rel="noopener noreferrer">More on Wiktionary</a></div>
+    </section>
     <div class="scrim" id="scrim"></div>
     <nav class="toc" id="toc" aria-labelledby="toc-heading">
       <h2 id="toc-heading">Contents</h2>
@@ -875,6 +904,7 @@ function relayout(force = false) {
   const next = measureLayout();
   if (!next.width) return; // the reader isn't on screen
   if (!force && ['width', 'height', 'columns', 'margin'].every(k => next[k] === layout[k])) return;
+  hideDefinition();
   const fraction = pageFraction();
   layout = next;
   els.flip.classList.toggle('one', layout.columns === 1);
@@ -905,6 +935,8 @@ const els = {
   progressFill: $('progress-fill'),
   smaller: $('smaller'), larger: $('larger'), sizeValue: $('size-value'), pagesNote: $('pages-note'),
   flip: $('flip'), rest: $('rest'), leaf: $('leaf'), frontShade: $('front-shade'), backShade: $('back-shade'),
+  define: $('define'), defineWord: $('define-word'), defineBody: $('define-body'), defineMore: $('define-more'),
+  defineClose: $('define-close'),
   dropOverlay: $('drop-overlay'), toast: $('toast'),
 };
 const frame = $('page');
@@ -1018,6 +1050,7 @@ function renderToc(entries) {
 
 function setToc(open) {
   tocOpen = open;
+  if (open) hideDefinition();
   els.toc.classList.toggle('open', open);
   els.scrim.classList.toggle('show', open);
   els.tocBtn.setAttribute('aria-expanded', String(open));
@@ -1035,6 +1068,7 @@ let turns = Promise.resolve();
 let pendingTurns = 0;
 
 function queueTurn(task) {
+  hideDefinition(true);
   finishFlip();
   pendingTurns++;
   return turns = turns.then(task).catch(err => console.error(err)).finally(() => { pendingTurns--; });
@@ -1322,6 +1356,7 @@ function onFrameClick(e) {
   }
   // A click in the outer margin of the page, or a tap on its outer third, turns the page.
   if (e.button !== 0 || e.target.closest?.('summary, button, input, select, textarea, label, audio, video')) return;
+  if (cardOpenAtPress) { cardOpenAtPress = false; hideDefinition(); return; }
   if (!frame.contentWindow.getSelection().isCollapsed) return;
   const edge = matchMedia('(pointer: coarse)').matches ? layout.width * 0.3 : layout.margin;
   if (e.clientX < edge) turnPage(-1);
@@ -1365,6 +1400,9 @@ function wireFrame() {
   doc.addEventListener('wheel', onWheel, { passive: false });
   doc.addEventListener('touchstart', onTouchStart, { passive: true });
   doc.addEventListener('touchend', onTouchEnd, { passive: true });
+  doc.addEventListener('selectionchange', onSelectionChange);
+  doc.addEventListener('pointerdown', onPointer);
+  doc.addEventListener('pointerup', onPointer);
   doc.addEventListener('dragenter', onDragOver);
   doc.addEventListener('dragover', onDragOver);
   doc.addEventListener('drop', onDrop);
@@ -1378,6 +1416,7 @@ const TURN_KEYS = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1, ArrowLeft:
 function onKey(e) {
   if (!book || els.reader.hidden || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.key === 'Escape' && tocOpen) { setToc(false); els.tocBtn.focus(); return; }
+  if (e.key === 'Escape' && !els.define.hidden) { hideDefinition(true); return; }
   if (tocOpen || e.target.closest?.('input, textarea, select, [popover], [contenteditable]')) return;
   let dir = TURN_KEYS[e.key];
   if (!dir) return;
@@ -1388,6 +1427,195 @@ function onKey(e) {
   e.preventDefault();
   if (e.repeat && pendingTurns) return; // holding a key turns one page per flip
   turnPage(dir);
+}
+
+/* ---------- Dictionary ---------- */
+
+// Select a word, or a phrase of up to three words, and its meaning shows on a card. The
+// definitions are WordNet's, kept with the reader in dictionary/: one file for each first
+// letter, fetched the first time a word starting with it is looked up.
+const PARTS_OF_SPEECH = { n: 'noun', v: 'verb', a: 'adjective', r: 'adverb' };
+const dictionaryFiles = new Map();
+
+function dictionaryFile(word) {
+  const name = /^[a-z]/.test(word) ? word[0] : '_';
+  if (!dictionaryFiles.has(name)) {
+    const file = fetch(new URL(`dictionary/${name}.json`, location.href))
+      .then(response => { if (!response.ok) throw new Error(`HTTP ${response.status}`); return response.json(); });
+    file.catch(() => dictionaryFiles.delete(name)); // try again next time
+    dictionaryFiles.set(name, file);
+  }
+  return dictionaryFiles.get(name);
+}
+
+// Forms a word may be listed under once its ending is taken off: "dogs" → "dog", "running" → "run".
+const ENDINGS = [['s', ''], ['ses', 's'], ['xes', 'x'], ['zes', 'z'], ['ches', 'ch'], ['shes', 'sh'], ['men', 'man'],
+  ['ies', 'y'], ['es', 'e'], ['es', ''], ['ed', 'e'], ['ed', ''], ['ing', 'e'], ['ing', ''], ['er', ''], ['est', ''], ['er', 'e'], ['est', 'e']];
+function baseForms(word) {
+  const forms = [];
+  for (const [end, add] of ENDINGS) {
+    if (word.length <= end.length + 1 || !word.endsWith(end)) continue;
+    const stem = word.slice(0, -end.length) + add;
+    forms.push(stem);
+    if (!add && /([b-df-hj-np-tv-z])\1$/.test(stem)) forms.push(stem.slice(0, -1)); // "stopped" → "stop"
+  }
+  return forms;
+}
+
+// The entries for some selected text: the word itself, and the words it's a form of
+// ("went" → "go", "saw" → "saw" and "see"). At most two.
+async function lookUp(text) {
+  const entries = [], tried = new Set();
+  const find = async w => {
+    if (tried.has(w) || entries.length >= 2) return null;
+    tried.add(w);
+    const file = await dictionaryFile(w);
+    if (file.w[w]) entries.push({ word: w, senses: file.w[w] });
+    return file;
+  };
+  // The text as selected, then without a possessive ("Alicia's"), a leading article ("the
+  // patient") or its hyphens ("well-known", "e-mail").
+  const selected = text.toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, '_');
+  const plain = selected.replace(/'s$|'$/, '');
+  let word = plain, file = null;
+  for (const w of new Set([selected, plain, plain.replace(/^(the|a|an|to)_/, ''), plain.replace(/-/g, '_'), plain.replace(/-/g, '')])) {
+    const f = await find(w);
+    if (entries.length || f?.x[w]) { word = w; file = f; break; }
+  }
+  for (const base of file?.x[word] || []) await find(base); // "went" → "go"
+  // Phrasal verbs are listed under the verb's base form: "gave up" → "give up".
+  if (!entries.length && word.includes('_')) {
+    const [first, ...rest] = word.split('_');
+    for (const base of [...((await dictionaryFile(first)).x[first] || []), ...baseForms(first)]) {
+      await find(`${base}_${rest.join('_')}`);
+      if (entries.length) return entries;
+    }
+  }
+  // Regular endings, when the word isn't listed itself; or, when it looks like a form of a verb
+  // but isn't listed as one, the verb ("wanted", "interesting", "flies").
+  const found = entries.length;
+  const isVerb = entry => entry.senses.some(s => s[0] === 'v');
+  if (!found || (/(s|ed|ing)$/.test(word) && !entries.some(isVerb))) {
+    for (const base of baseForms(word)) {
+      if (base.length < (found ? 3 : 2)) continue;
+      await find(base);
+      if (found && entries.length > found && !isVerb(entries[entries.length - 1])) entries.pop();
+      if (entries.length > found) {
+        if (found && word.endsWith('ed')) entries.unshift(entries.pop()); // "stopped": the verb first
+        break;
+      }
+    }
+  }
+  return entries;
+}
+
+let lookupSeq = 0, selectingWithMouse = false, selectionTimer = 0, definedText = '', cardOpenAtPress = false;
+
+function onPointer(e) {
+  if (e.type === 'pointerdown') cardOpenAtPress = !els.define.hidden; // that tap only closes the card
+  if (e.pointerType !== 'mouse') return;
+  selectingWithMouse = e.type === 'pointerdown';
+  if (!selectingWithMouse) checkSelection();
+}
+
+// Wait for the selection to settle: a mouse button let go, or a pause after touch handles move.
+function onSelectionChange() {
+  clearTimeout(selectionTimer);
+  selectionTimer = setTimeout(checkSelection, 400);
+}
+
+function checkSelection() {
+  clearTimeout(selectionTimer);
+  if (selectingWithMouse) return;
+  const selection = frame.contentWindow?.getSelection();
+  const text = selection && !selection.isCollapsed
+    ? selection.toString().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '') : '';
+  if (!text || text.length > 40 || text.split(/\s+/).length > 3 || !/\p{L}/u.test(text)) { hideDefinition(); return; }
+  if (text === definedText && !els.define.hidden) return;
+  showDefinition(text, selection.getRangeAt(0).getBoundingClientRect());
+}
+
+async function showDefinition(text, rect) {
+  const seq = ++lookupSeq;
+  definedText = text;
+  els.defineWord.textContent = text;
+  els.defineMore.href = `https://en.wiktionary.org/wiki/${encodeURIComponent(text)}`;
+  els.defineBody.replaceChildren(note('Looking it up…'));
+  els.define.hidden = false;
+  placeDefinition(rect);
+  let entries;
+  try {
+    entries = await lookUp(text);
+  } catch (err) {
+    if (seq !== lookupSeq) return;
+    console.warn('Could not load the dictionary', err);
+    els.defineBody.replaceChildren(note(location.protocol === 'file:'
+      ? 'The dictionary works when the reader is opened from its web address, or in the app.'
+      : 'The dictionary couldn’t be loaded. Check your connection and try again.'));
+    return;
+  }
+  if (seq !== lookupSeq) return;
+  const body = [];
+  for (const { word, senses } of entries) {
+    const headword = word.replace(/_/g, ' ');
+    let list = null, last = '';
+    for (const [pos, definition, example] of senses) {
+      if (pos !== last) {
+        const label = document.createElement('p');
+        label.className = 'define-pos';
+        if (headword.toLowerCase() !== text.toLowerCase()) {
+          const b = document.createElement('b');
+          b.textContent = headword;
+          label.append(b, ' · ');
+        }
+        label.append(PARTS_OF_SPEECH[pos]);
+        list = document.createElement('ol');
+        body.push(label, list);
+        last = pos;
+      }
+      const item = document.createElement('li');
+      item.textContent = definition;
+      if (example) {
+        const ex = document.createElement('span');
+        ex.className = 'define-example';
+        ex.textContent = `“${example}”`;
+        item.append(ex);
+      }
+      list.append(item);
+    }
+  }
+  els.defineBody.replaceChildren(...(body.length ? body : [note(`No definition found for “${text}”.`)]));
+  placeDefinition(rect);
+}
+
+function note(message) {
+  const p = document.createElement('p');
+  p.className = 'define-note';
+  p.textContent = message;
+  return p;
+}
+
+// At the bottom when the selection is in the top half of the page, otherwise at the top, so it
+// never covers the word; across from it. `rect` is the selection's, inside the page frame.
+function placeDefinition(rect) {
+  const card = els.define, area = card.offsetParent.getBoundingClientRect(), page = frame.getBoundingClientRect();
+  const x = page.left - area.left + rect.left + rect.width / 2;
+  const y = page.top - area.top + rect.top + rect.height / 2;
+  card.classList.toggle('bottom', y < area.height / 2);
+  card.classList.toggle('top', y >= area.height / 2);
+  const left = x - card.offsetWidth / 2;
+  card.style.left = Math.round(Math.max(12, Math.min(area.width - card.offsetWidth - 12, left))) + 'px';
+}
+
+// `deselect` also clears the selection, so turning the page or closing the card starts afresh.
+function hideDefinition(deselect = false) {
+  lookupSeq++;
+  definedText = '';
+  els.define.hidden = true;
+  if (deselect) {
+    const selection = frame.contentWindow?.getSelection();
+    if (selection && !selection.isCollapsed) selection.removeAllRanges();
+  }
 }
 
 /* ---------- Drag and drop ---------- */
@@ -1534,6 +1762,7 @@ els.fileInput.addEventListener('change', () => {
   els.fileInput.value = '';
 });
 els.tocBtn.addEventListener('click', () => setToc(!tocOpen));
+els.defineClose.addEventListener('click', () => { hideDefinition(true); frame.contentWindow?.focus(); });
 els.scrim.addEventListener('click', () => setToc(false));
 els.prev.addEventListener('click', () => goChapter(-1));
 els.next.addEventListener('click', () => goChapter(1));

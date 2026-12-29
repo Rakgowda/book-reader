@@ -9,6 +9,7 @@ on:
     branches: [main, 'claude/**']
     paths:
       - index.html
+      - dictionary/**
       - electron/**
       - android/**
       - ios/**

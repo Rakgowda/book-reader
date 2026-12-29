@@ -10,9 +10,10 @@ Open the page, then drop an `.epub` file onto it or click **Choose a file**. The
 - Each chapter starts on a new page, even in books converted without their page breaks
 - Text size, page colour (light, sepia, night) and font settings
 - Remembers the books you've opened and your page in each: the book you were reading opens again when you come back, and **Open book** lists the others. Books are kept in this browser only (the last 20)
+- A dictionary: select a word (double-click, or press and hold on a touch screen) and its meaning shows on a card, with an example. It finds the word from other forms too ("went", "running", "mice", "gave up"), and links to Wiktionary for more
 - Turn pages with **←** / **→** (or **↑** / **↓**, **Page Up** / **Page Down**, **Space**), the mouse wheel or trackpad, a click in the page margin, or a swipe or tap on the page edge on a touch screen
 
-The page is a single `index.html` with no dependencies. You can also open it straight from disk. It needs a recent browser (Chrome/Edge 103+, Firefox 113+, Safari 16.4+). DRM-protected books can't be opened.
+The page is a single `index.html` with no dependencies, plus the dictionary's files in `dictionary/`. You can also open it straight from disk, but then the dictionary doesn't work (browsers don't let a page read files next to it). It needs a recent browser (Chrome/Edge 103+, Firefox 113+, Safari 16.4+). DRM-protected books can't be opened.
 
 ## Apps
 
@@ -41,6 +42,12 @@ You need [Node.js](https://nodejs.org/) 24 or later. Run `npm install` once, the
 | `npm run dist` | make the desktop installer for this computer, in `dist/` |
 | `npm run android` | open the Android app in Android Studio, to run or build it |
 | `npm run ios` | open the iOS app in Xcode (on a Mac), to run or build it |
-| `npm run sync` | copy a changed `index.html` into the iOS and Android apps |
+| `npm run sync` | copy a changed `index.html` and dictionary into the iOS and Android apps |
 
 The app icon and launch screens are drawn in `assets/` (and `electron/icon.png` for desktop). After changing them, run `npx @capacitor/assets generate --iconBackgroundColor '#2b4c7e' --iconBackgroundColorDark '#2b4c7e' --splashBackgroundColor '#fcfcfa' --splashBackgroundColorDark '#17191d'`.
+
+## Dictionary
+
+The definitions come from [WordNet](https://wordnet.princeton.edu/) 3.1, © Princeton University (license in `dictionary/LICENSE`). The commonest meanings of about 89,000 words and phrases are kept, split into one file per first letter (10 MB in all, 3 MB when the web server compresses them). A file is fetched the first time a word starting with that letter is looked up, so the dictionary costs nothing until you use it, and the apps have it all with them, offline.
+
+To build it again, download NLTK's [`wordnet31`](https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet31.zip) corpus, unzip it, and run `node scripts/build-dictionary.mjs path/to/wordnet31`.
