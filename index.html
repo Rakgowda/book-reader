@@ -92,8 +92,8 @@
     .top .side { gap: 0; }
   }
 
-  main { position: relative; min-height: 0; overflow: hidden; margin: 0 var(--inset-right) 0 var(--inset-left); }
-  #page { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--paper); }
+  main { position: relative; min-height: 0; overflow: hidden; background: var(--paper); margin: 0 var(--inset-right) 0 var(--inset-left); }
+  #page { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--paper); transform-origin: 0 0; }
   #measure-page { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; visibility: hidden; pointer-events: none; }
 
   /* Page flip. While the book page changes, copies of it (frames holding the same chapter) are
@@ -127,6 +127,7 @@
     background: linear-gradient(to right, transparent, rgb(0 0 0 / .05) 40%, rgb(0 0 0 / .12) 50%, rgb(0 0 0 / .05) 60%, transparent);
   }
   .flip.two .gutter { display: block; }
+  .flip.zoomed .gutter { display: none; }
 
   .bottom { position: relative; padding-bottom: var(--inset-bottom); }
   .progress { position: absolute; inset: 0 0 auto 0; height: 2px; background: var(--rule); }
@@ -241,6 +242,57 @@
   [data-color="blue"] { --mark: #4b8fdf; } [data-color="pink"] { --mark: #dd6594; }
   /* A bookmarked page has a ribbon at its top corner. */
   .ribbon { position: absolute; top: -1px; right: max(.7rem, 1.2%); z-index: 1; width: 1.15rem; height: 2rem; pointer-events: none; background: var(--danger); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%); }
+  /* The pen's tools float over the bottom margin, above the player if that's open. On a narrow
+     screen the colours and thicknesses open above them. */
+  .pen-bar {
+    position: absolute; left: 0; right: 0; bottom: .3rem; z-index: 2; width: fit-content; max-width: calc(100% - 1rem); margin: 0 auto;
+    display: flex; align-items: center; padding: .15rem; border: 1px solid var(--rule); border-radius: 1.35rem;
+    background: color-mix(in srgb, var(--paper) 94%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    box-shadow: 0 .75rem 1.75rem -1rem var(--shadow); -webkit-user-select: none; user-select: none; touch-action: manipulation;
+  }
+  .player:not([hidden]) ~ .pen-bar { bottom: 4.6rem; }
+  .pen-tools, .pen-style, .pen-colors, .pen-sizes { display: flex; align-items: center; }
+  .pen-bar button {
+    display: grid; place-items: center; width: 2.35rem; height: 2.35rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); font-size: 1.15rem;
+  }
+  .pen-bar button:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+  .pen-bar button:disabled { opacity: .35; }
+  .pen-bar button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .pen-bar #pen-finger[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  .pen-bar svg { width: 1.2rem; height: 1.2rem; fill: currentColor; }
+  .pen-bar .sep { width: 1px; height: 1.3rem; margin: 0 .25rem; background: var(--rule); }
+  .pen-bar i { display: block; width: var(--dot, 1.15rem); height: var(--dot, 1.15rem); border-radius: 50%; background: var(--pen, currentColor); }
+  .pen-colors [aria-checked="true"] i { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--pen); }
+  .pen-sizes [aria-checked="true"] { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+  .pen-bar.erasing :is(.pen-style, .pen-now) { visibility: hidden; }
+  @media (min-width: 640px) {
+    .pen-style { order: 1; } .pen-tools { display: contents; } .pen-now { display: none !important; }
+    .pen-tools > :is(.sep, #pen-undo, #pen-finger, #pen-close) { order: 2; }
+  }
+  @media (max-width: 639px) {
+    .pen-style {
+      position: absolute; bottom: calc(100% + .4rem); left: 50%; transform: translateX(-50%); display: none; padding: .15rem .3rem;
+      border: 1px solid var(--rule); border-radius: 1.35rem; background: var(--paper); box-shadow: 0 .75rem 1.75rem -1rem var(--shadow);
+    }
+    .pen-style.open { display: flex; }
+  }
+  [data-pen="ink"] { --pen: var(--ink); } [data-pen="blue"] { --pen: var(--pen-blue); } [data-pen="red"] { --pen: var(--pen-red); } [data-pen="green"] { --pen: var(--pen-green); }
+  :root { --pen-blue: #1f55c4; --pen-red: #c4321f; --pen-green: #1d7a3d; }
+  :root[data-theme="night"] { --pen-blue: #84b2ff; --pen-red: #ff8c78; --pen-green: #7fd394; }
+  /* Handwriting in the list of notes */
+  .place-ink { display: block; max-width: 100%; height: auto; max-height: 6rem; margin: .3rem 0 .1rem; overflow: hidden; }
+  .ink-stroke { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke: var(--ink); }
+  .ink-blue { stroke: var(--pen-blue); } .ink-red { stroke: var(--pen-red); } .ink-green { stroke: var(--pen-green); }
+  .ink-marker { opacity: .42; }
+  .ink-marker.ink-yellow { stroke: #f2c80f; } .ink-marker.ink-green { stroke: #58c266; } .ink-marker.ink-blue { stroke: #5aa2f5; } .ink-marker.ink-pink { stroke: #f2679c; }
+
+  /* How far a PDF is zoomed in; press it to see the whole page. */
+  .zoom-chip {
+    position: absolute; top: .5rem; left: 50%; z-index: 1; transform: translateX(-50%); padding: .3rem .8rem; border: 1px solid var(--rule); border-radius: 999px;
+    background: color-mix(in srgb, var(--paper) 88%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    color: var(--ink); font-size: .8rem; font-variant-numeric: tabular-nums; box-shadow: 0 .5rem 1.25rem -.75rem var(--shadow);
+  }
+  .zoom-chip::after { content: "×"; margin-left: .5em; color: var(--muted); }
   .toc ol { list-style: none; margin: 0; padding: 0; }
   .toc-none { margin: 0 1.5rem; color: var(--muted); }
   .toc button {
@@ -265,7 +317,7 @@
     box-shadow: 0 1.25rem 2.5rem -1.25rem var(--shadow);
   }
   .setting { border: 0; margin: 0; padding: 0; min-width: 0; }
-  .setting + .setting { margin-top: 1.1rem; }
+  .setting:not([hidden]) ~ .setting { margin-top: 1.1rem; }
   .setting-name { display: block; padding: 0; margin-bottom: .45rem; font-size: .82rem; color: var(--muted); }
   .stepper { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; border: 1px solid var(--rule); border-radius: 8px; }
   .stepper button { border: 0; background: none; padding: .35rem; border-radius: 7px; font-family: var(--serif); line-height: 1.2; }
@@ -506,6 +558,8 @@
     opacity: 0; pointer-events: none; transform: translate(-50%, .5rem); transition: opacity .2s, transform .2s;
   }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  body:has(.pen-bar:not([hidden])) .toast { bottom: calc(var(--bar) + var(--inset-bottom) + 3.6rem); } /* not over the pen's tools */
+  body:has(.player:not([hidden]) ~ .pen-bar:not([hidden])) .toast { bottom: calc(var(--bar) + var(--inset-bottom) + 7.9rem); }
   /* Dictionary: the meaning of a word you select, on a card above or below it */
   .define {
     position: absolute; z-index: 2; left: .75rem; width: min(26rem, calc(100% - 1.5rem)); max-height: 46%;
@@ -647,6 +701,7 @@
     <div class="side end">
       <button class="tool" id="find-btn" type="button" aria-label="Search in this book" title="Search in this book"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 3.8a6.7 6.7 0 1 0 4.1 12l4.7 4.7 1.4-1.4-4.7-4.7a6.7 6.7 0 0 0-5.5-10.6Zm0 2a4.7 4.7 0 1 1 0 9.4 4.7 4.7 0 0 1 0-9.4Z"/></svg></button>
       <button class="tool" id="bookmark-btn" type="button" aria-pressed="false" aria-label="Bookmark this page" title="Bookmark this page"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="bookmark-icon" d=""/></svg></button>
+      <button class="tool" id="pen-btn" type="button" aria-pressed="false" aria-label="Write on the page" title="Write on the page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.9 3.3a1.9 1.9 0 0 1 2.7 0l1.1 1.1a1.9 1.9 0 0 1 0 2.7L8.6 19.2 3.5 20.5l1.3-5.1zm1.4 1.5-1.5 1.5 1.1 1.1 1.5-1.5zM15.4 7.7l-8.8 8.8-.5 1.4 1.4-.5 9-8.6z"/></svg></button>
       <button class="tool" id="listen-btn" type="button" aria-pressed="false" aria-label="Read aloud" title="Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h1.2a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1H5v-1a7 7 0 0 1 14 0v1h-2.2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1H18a3 3 0 0 0 3-3v-6a9 9 0 0 0-9-9Z"/></svg></button>
       <button class="tool" type="button" popovertarget="display" aria-label="Display settings"><span class="aa-icon" aria-hidden="true">Aa</span></button>
       <button class="tool" id="library-btn" type="button" aria-label="Library"><span class="label">Library</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 4H7v16H3.5zM8.8 4h3.5v16H8.8zM14 5.1l3.4-.9 4 15-3.4.9z"/></svg></button>
@@ -702,7 +757,29 @@
         <button id="say-close" type="button" aria-label="Stop reading aloud" title="Stop reading aloud">×</button>
       </div>
     </div>
+    <div class="pen-bar" id="pen-bar" role="toolbar" aria-label="Pen" hidden>
+      <div class="pen-style" id="pen-style">
+        <span class="pen-colors" id="pen-colors" role="radiogroup" aria-label="Colour"></span>
+        <span class="sep" aria-hidden="true"></span>
+        <span class="pen-sizes" role="radiogroup" aria-label="Thickness">
+          <button type="button" role="radio" data-size="0" aria-label="Thin"><i style="--dot: .28rem"></i></button>
+          <button type="button" role="radio" data-size="1" aria-label="Medium"><i style="--dot: .48rem"></i></button>
+          <button type="button" role="radio" data-size="2" aria-label="Thick"><i style="--dot: .78rem"></i></button>
+        </span>
+      </div>
+      <div class="pen-tools">
+        <button type="button" data-tool="pen" aria-pressed="false" aria-label="Pen" title="Pen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.9 3.3a1.9 1.9 0 0 1 2.7 0l1.1 1.1a1.9 1.9 0 0 1 0 2.7L8.6 19.2 3.5 20.5l1.3-5.1zm1.4 1.5-1.5 1.5 1.1 1.1 1.5-1.5zM15.4 7.7l-8.8 8.8-.5 1.4 1.4-.5 9-8.6z"/></svg></button>
+        <button type="button" data-tool="marker" aria-pressed="false" aria-label="Highlighter" title="Highlighter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.7 3.4 5.9 5.9-7.7 7.2-2.9.3-1.6 1.6-3-3L7 13.8l.3-2.8zm.1 2.6L9.2 12l2.8 2.8 5.9-5.6zM4.6 16.6l2.9 2.9-.9.9H3.2z"/></svg></button>
+        <button type="button" data-tool="eraser" aria-pressed="false" aria-label="Eraser" title="Eraser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.6 4.4a2 2 0 0 1 2.8 0l3.7 3.7a2 2 0 0 1 0 2.8L12 19h8v1.8H7.6l-3.8-3.7a2 2 0 0 1 0-2.8zm-3.9 6.7-4.5 4.5 3.4 3.4h.9l4.3-4.3z"/></svg></button>
+        <button class="pen-now" id="pen-now" type="button" aria-expanded="false" aria-controls="pen-style" aria-label="Colour and thickness" title="Colour and thickness"><i></i></button>
+        <span class="sep" aria-hidden="true"></span>
+        <button id="pen-undo" type="button" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 4 10 5.4 6.8 8.6H14a6 6 0 0 1 0 12H8v-2h6a4 4 0 0 0 0-8H6.8l3.2 3.2L8.6 15.2 3 9.6z"/></svg></button>
+        <button id="pen-finger" type="button" aria-pressed="false" aria-label="Write with a finger" title="Write with a finger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 2.6a2.1 2.1 0 0 1 2.1 2.1v4.7l4.7.9a2.8 2.8 0 0 1 2.3 3.1l-.6 4.6a4 4 0 0 1-4 3.5h-2.4a4.6 4.6 0 0 1-3.6-1.8L4.6 14.500a1.700 1.700 0 0 1 2.500-2.300l1.400 1.300V4.700a2.100 2.100 0 0 1 2.100-2.100zm0 1.800a.3.3 0 0 0-.3.3v13L6 13.700l4.500 5a2.800 2.800 0 0 0 2.200 1.100h2.400a2.200 2.200 0 0 0 2.200-1.900l.6-4.700a1 1 0 0 0-.8-1.100l-6.200-1.200V4.700a.3.3 0 0 0-.3-.3z"/></svg></button>
+        <button id="pen-close" type="button" aria-label="Put the pen away" title="Put the pen away">×</button>
+      </div>
+    </div>
     <div class="ribbon" id="ribbon" hidden></div>
+    <button class="zoom-chip" id="zoom-chip" type="button" aria-label="Zoom out to the whole page" title="Back to the whole page" hidden></button>
     <div class="scrim" id="scrim"></div>
     <nav class="toc" id="toc" aria-label="Contents, notes and search">
       <div class="drawer-head">
@@ -784,6 +861,21 @@
       <label><input type="radio" name="align" value="book">Original</label>
       <label><input type="radio" name="align" value="left">Left</label>
       <label><input type="radio" name="align" value="justify">Justified</label>
+    </div>
+  </fieldset>
+  <div class="setting pdf-only">
+    <span class="setting-name" id="zoom-label">Zoom</span>
+    <div class="stepper" role="group" aria-labelledby="zoom-label">
+      <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+      <output id="zoom-value">100%</output>
+      <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+  <fieldset class="setting pdf-only">
+    <legend class="setting-name">Page margins</legend>
+    <div class="segmented pair">
+      <label><input type="radio" name="crop" value="keep">Show</label>
+      <label><input type="radio" name="crop" value="crop">Crop</label>
     </div>
   </fieldset>
   <fieldset class="setting">
@@ -1292,10 +1384,17 @@ const PDF_CSS = `
   body { padding: 12px 10px !important; column-gap: 20px !important; }
   .reader-pdf-page { height: calc(100vh - 25px); display: flex; align-items: center; justify-content: center; break-before: column; }
   .reader-pdf-page:first-child { break-before: auto; }
+  /* The sheet shows the whole page or, with its margins cropped, the part at --cx and --cy that is
+     --cw wide and --ch high, as fractions of the page. */
   .reader-pdf-sheet {
-    position: relative; flex: none; overflow: hidden; container-type: size;
-    width: min(100%, calc((100vh - 25px) * var(--ratio))); aspect-ratio: var(--ratio);
+    --cx: 0; --cy: 0; --cw: 1; --ch: 1; --shape: calc(var(--ratio) * var(--cw) / var(--ch));
+    position: relative; flex: none; overflow: hidden;
+    width: min(100%, calc((100vh - 25px) * var(--shape))); aspect-ratio: var(--shape);
     box-shadow: 0 1px 4px rgb(0 0 0 / .18);
+  }
+  .reader-pdf-full {
+    position: absolute; container-type: size; width: calc(100% / var(--cw)); height: calc(100% / var(--ch));
+    left: calc(-100% * var(--cx) / var(--cw)); top: calc(-100% * var(--cy) / var(--ch));
   }
   .reader-pdf-sheet img {
     position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none !important; max-height: none !important;
@@ -1351,6 +1450,8 @@ class PdfBook {
     this.images = new Map(); // page -> { url, width }: the pages drawn
     this.texts = new Map(); // page -> its text, as HTML
     this.failed = new Set();
+    this.boxes = new Map(); // page -> the part of it inside its margins, once it has been drawn
+    this.common = null; // the same for all the left-hand pages, and all the right-hand ones
     this.near = []; // the pages to have drawn, the most wanted first
     this.drawing = false;
     this.breaks = new Map();
@@ -1367,6 +1468,9 @@ class PdfBook {
     this.language = typeof info.Language === 'string' ? info.Language : '';
     this.key = 'pdf:' + (pdf.fingerprints?.find(Boolean) || this.fileName);
     this.storageKey = 'reader:position:' + this.key;
+
+    this.marginsKey = 'reader:margins:' + this.key;
+    try { this.common = JSON.parse(localStorage.getItem(this.marginsKey)); } catch {}
 
     const first = (await pdf.getPage(1)).getViewport({ scale: 1 });
     this.ratio = first.width / first.height; // until a page is drawn, it's taken to be the shape of the first
@@ -1416,7 +1520,7 @@ class PdfBook {
     const first = Number(path.slice(6)), last = Math.min(this.count, first + PDF_PAGES_PER_FILE - 1);
     let pages = '';
     for (let n = first; n <= last; n++) {
-      pages += `<div class="reader-pdf-page" id="page-${n}"><div class="reader-pdf-sheet" style="--ratio: ${this.ratios.get(n) || this.ratio}"></div></div>`;
+      pages += `<div class="reader-pdf-page" id="page-${n}"><div class="reader-pdf-sheet" style="${this.shapeOf(n)}"><div class="reader-pdf-full"></div></div></div>`;
     }
     return `<!DOCTYPE html>\n<html data-path="${path}"><head><style id="reader-style">${readerCss()}</style><style>${PDF_CSS}</style></head>`
       + `<body>${pages}<div id="reader-end"></div><div id="reader-pad"></div></body></html>`;
@@ -1427,16 +1531,89 @@ class PdfBook {
     const doc = view.doc;
     if (!doc) return;
     for (const n of only ? [only] : this.images.keys()) {
-      const sheet = doc.getElementById(`page-${n}`)?.firstElementChild;
+      const sheet = doc.getElementById(`page-${n}`)?.firstElementChild, full = sheet?.firstElementChild;
       if (!sheet) continue;
       const image = this.images.get(n);
-      if (!image) { sheet.replaceChildren(); delete sheet.dataset.url; continue; }
-      if (sheet.dataset.url === image.url) continue;
+      const drawn = full.querySelectorAll('img, .reader-pdf-text'); // the rest is your writing, which stays
+      if (!image) { for (const el of drawn) el.remove(); delete sheet.dataset.url; continue; }
+      if (sheet.dataset.url === image.url || (sheet.dataset.url && view !== main && zoomed())) continue; // the copies aren't zoomed
+      sheet.style.cssText = this.shapeOf(n);
+      const picture = `<img src="${image.url}" alt="">`;
+      if (sheet.dataset.url) { // drawn again, larger: the text over it stays, with what's selected in it
+        const old = full.querySelector('img');
+        old.insertAdjacentHTML('afterend', picture);
+        const img = old.nextElementSibling, swap = () => old.remove();
+        img.decode().then(swap, swap);
+      } else {
+        for (const el of drawn) el.remove();
+        full.insertAdjacentHTML('afterbegin', `${picture}<div class="reader-pdf-text">${this.texts.get(n) || ''}</div>`);
+      }
       sheet.dataset.url = image.url;
-      sheet.style.setProperty('--ratio', this.ratios.get(n));
-      sheet.innerHTML = `<img src="${image.url}" alt=""><div class="reader-pdf-text">${this.texts.get(n) || ''}</div>`;
     }
-    if (only) paintMarks(view);
+    if (only) { paintMarks(view); paintInk(view); }
+  }
+
+  /* --- Margins --- */
+
+  shapeOf(n) {
+    const { x, y, w, h } = this.cropOf(n);
+    return `--ratio: ${this.ratios.get(n) || this.ratio}; --cx: ${x.toFixed(4)}; --cy: ${y.toFixed(4)}; --cw: ${w.toFixed(4)}; --ch: ${h.toFixed(4)}`;
+  }
+
+  // The part of a page to show, as fractions of it. The pages are cropped alike, so their text is
+  // all one size; one with something further out shows that too.
+  cropOf(n) {
+    const own = this.boxes.get(n), common = this.common?.[n % 2];
+    if (settings.crop !== 'crop' || (!own && !common)) return { x: 0, y: 0, w: 1, h: 1 };
+    const both = [own, common].filter(Boolean), pad = 0.015;
+    const x = Math.max(0, Math.min(...both.map(b => b.left)) - pad), y = Math.max(0, Math.min(...both.map(b => b.top)) - pad);
+    return { x, y, w: Math.min(1, Math.max(...both.map(b => b.right)) + pad) - x, h: Math.min(1, Math.max(...both.map(b => b.bottom)) + pad) - y };
+  }
+
+  // Looks at pages spread through the book, small, to see how far out their margins go.
+  async measureMargins() {
+    if (this.common || this.measuring || settings.crop !== 'crop') return;
+    this.measuring = true;
+    try {
+      // Not the first pages or the last, which are often a cover.
+      const first = this.count > 6 ? 3 : 1, last = this.count > 6 ? this.count - 1 : this.count;
+      const wanted = new Set();
+      for (let i = 0; i < 10; i++) wanted.add(Math.round(first + (last - first) * i / 9));
+      for (const n of [...wanted]) if (wanted.size < 16 && n < last) wanted.add(n + 1); // left and right
+      const sides = [null, null];
+      for (const n of wanted) {
+        const box = this.boxes.get(n) || contentBox(await this.smallPage(n, 320));
+        if (this.destroyed) return;
+        if (!box) continue; // blank
+        const side = sides[n % 2];
+        sides[n % 2] = !side ? { ...box } : {
+          left: Math.min(side.left, box.left), top: Math.min(side.top, box.top), right: Math.max(side.right, box.right), bottom: Math.max(side.bottom, box.bottom),
+        };
+      }
+      this.common = [sides[0] || sides[1], sides[1] || sides[0]];
+      try { localStorage.setItem(this.marginsKey, JSON.stringify(this.common)); } catch {}
+      this.reshape();
+    } catch (err) {
+      console.warn('Could not measure the margins', err);
+    } finally { this.measuring = false; }
+  }
+
+  // The margins are shown or cropped, or have been measured.
+  reshape() {
+    for (const view of views) {
+      for (const page of view.doc?.querySelectorAll('.reader-pdf-page') || []) page.firstElementChild.style.cssText = this.shapeOf(Number(page.id.slice(5)));
+    }
+    this.draw();
+  }
+
+  async smallPage(n, width) {
+    const page = await this.pdf.getPage(n);
+    const base = page.getViewport({ scale: 1 }), viewport = page.getViewport({ scale: width / base.width });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    return canvas;
   }
 
   // Called whenever the pages on screen change: those are drawn first, then the next two screens,
@@ -1451,11 +1628,18 @@ class PdfBook {
   }
 
   // How wide to draw a page, in pixels: as wide as it shows on screen, at up to twice the
-  // screen's resolution, and no more than 4 million pixels in all.
+  // screen's resolution, and no more than 4 million pixels in all; 10 million for a page you've
+  // zoomed into.
   pixelWidth(n) {
-    const ratio = this.ratios.get(n) || this.ratio;
-    const width = Math.min(layout.width / layout.columns - 20, (layout.height - 25) * ratio);
-    return Math.round(Math.min(width * Math.min(window.devicePixelRatio || 1, 2), Math.sqrt(4e6 * ratio)));
+    const ratio = this.ratios.get(n) || this.ratio, { w, h } = this.cropOf(n);
+    const width = Math.min(layout.width / layout.columns - 20, (layout.height - 25) * ratio * w / h) / w;
+    const scale = zoomed() && this.onScreen(n) ? zoom.scale : 1;
+    return Math.round(Math.min(width * scale * Math.min(window.devicePixelRatio || 1, 2), Math.sqrt((scale > 1 ? 1e7 : 4e6) * ratio)));
+  }
+
+  onScreen(n) {
+    const first = currentIndex * PDF_PAGES_PER_FILE + currentPage + 1;
+    return n >= first && n < first + layout.columns;
   }
 
   async draw() {
@@ -1485,6 +1669,7 @@ class PdfBook {
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
       await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      if (!this.boxes.has(n)) this.boxes.set(n, contentBox(canvas));
       if (!this.texts.has(n)) this.texts.set(n, await this.textLayer(page, base));
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
       canvas.width = canvas.height = 0;
@@ -1565,13 +1750,7 @@ class PdfBook {
 
   // The first page, small, as the cover.
   async thumbnail() {
-    const page = await this.pdf.getPage(1);
-    const base = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({ scale: 300 / base.width });
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.ceil(viewport.width);
-    canvas.height = Math.ceil(viewport.height);
-    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    const canvas = await this.smallPage(1, 300);
     return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85));
   }
 
@@ -1581,6 +1760,32 @@ class PdfBook {
     this.images.clear();
     this.task.destroy().catch(() => {});
   }
+}
+
+// Where a page's own content is, inside its margins, as fractions of the page: whatever differs
+// from the paper, taken to be the usual colour along the page's edge. Null for a blank page.
+function contentBox(canvas) {
+  const W = 320, H = Math.max(1, Math.round(W * canvas.height / canvas.width));
+  const small = document.createElement('canvas');
+  small.width = W;
+  small.height = H;
+  const context = small.getContext('2d', { willReadFrequently: true });
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(canvas, 0, 0, W, H);
+  const { data } = context.getImageData(0, 0, W, H);
+  const edge = [];
+  for (let x = 0; x < W; x += 4) edge.push(x, (H - 1) * W + x);
+  for (let y = 0; y < H; y += 4) edge.push(y * W, y * W + W - 1);
+  const paper = [0, 1, 2].map(c => edge.map(i => data[i * 4 + c]).sort((a, b) => a - b)[edge.length >> 1]);
+  const rows = new Uint16Array(H), cols = new Uint16Array(W);
+  for (let y = 0, i = 0; y < H; y++) {
+    for (let x = 0; x < W; x++, i += 4) {
+      if (Math.max(Math.abs(data[i] - paper[0]), Math.abs(data[i + 1] - paper[1]), Math.abs(data[i + 2] - paper[2])) > 30) { rows[y]++; cols[x]++; }
+    }
+  }
+  // A speck of dust isn't content.
+  const top = rows.findIndex(n => n > 1), bottom = rows.findLastIndex(n => n > 1), left = cols.findIndex(n => n > 1), right = cols.findLastIndex(n => n > 1);
+  return top < 0 || left < 0 ? null : { left: left / W, top: top / H, right: (right + 1) / W, bottom: (bottom + 1) / H };
 }
 
 // An .epub is a zip file, which starts "PK"; a PDF has "%PDF-" in its first kilobyte.
@@ -1599,7 +1804,7 @@ const BASE_CSS = `body { font-family: ${SERIF}; line-height: 1.6; }`;
 const settings = (() => {
   const defaults = {
     theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'light', size: 100, font: 'book', pages: 'two',
-    spacing: 'book', margins: 'normal', align: 'book',
+    spacing: 'book', margins: 'normal', align: 'book', crop: 'keep',
   };
   try { return { ...defaults, ...JSON.parse(localStorage.getItem('reader:settings')) }; } catch { return defaults; }
 })();
@@ -1610,7 +1815,7 @@ const settings = (() => {
 let layout = { width: 0, height: 0, columns: 1, margin: 24 };
 
 function measureLayout() {
-  const width = Math.floor(frame.getBoundingClientRect().width);
+  const width = Math.floor(frame.parentElement.getBoundingClientRect().width); // the frame itself may be zoomed
   const height = frame.clientHeight;
   const base = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   const columns = settings.pages === 'two' && width >= 700 && width > height ? 2 : 1;
@@ -1634,6 +1839,7 @@ function readerCss() {
     html {
       font-size: ${settings.size}% !important; background: ${v('--paper')} !important;
       height: 100% !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important;
+      touch-action: ${book instanceof PdfBook ? 'none' : 'pinch-zoom'}; /* swipes, and the pen, are ours */
     }
     body {
       box-sizing: border-box !important; width: ${width}px !important; height: 100vh !important;
@@ -1675,6 +1881,15 @@ function readerCss() {
     ::highlight(reader-word) { background-color: color-mix(in srgb, ${v('--accent')} 34%, transparent); }
     /* PDF pages take the page colour; at night they're shown light on dark. */
     .reader-pdf-sheet { background-color: ${v('--paper')} !important; }
+    /* What you've written, over the page. */
+    #reader-ink { position: absolute !important; top: 0; left: 0; width: 0; height: 0; overflow: visible; pointer-events: none; }
+    svg.reader-ink { position: absolute !important; max-width: none !important; max-height: none !important; overflow: visible; pointer-events: none; }
+    .reader-pdf-full > svg.reader-ink { inset: 0; width: 100% !important; height: 100% !important; }
+    .ink-stroke { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke: ${v('--ink')}; }
+    .ink-blue { stroke: ${v('--pen-blue')}; } .ink-red { stroke: ${v('--pen-red')}; } .ink-green { stroke: ${v('--pen-green')}; }
+    .ink-marker { opacity: ${settings.theme === 'night' ? .38 : .42}; ${settings.theme === 'night' ? '' : 'mix-blend-mode: multiply;'} }
+    .ink-marker.ink-yellow { stroke: #f2c80f; } .ink-marker.ink-green { stroke: #58c266; } .ink-marker.ink-blue { stroke: #5aa2f5; } .ink-marker.ink-pink { stroke: #f2679c; }
+    html.reader-writing, html.reader-writing * { -webkit-user-select: none !important; user-select: none !important; touch-action: none !important; cursor: crosshair !important; }
     .reader-pdf-sheet img { ${settings.theme === 'night' ? 'filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen;' : 'mix-blend-mode: multiply;'} }
   `;
 }
@@ -1701,6 +1916,7 @@ class View {
     if (this.frame.id !== 'measure-page') {
       book?.decorate?.(this); // a PDF's pages drawn so far
       paintMarks(this);
+      if (book instanceof PdfBook) paintInk(this); // an EPUB's has been, by restyle
     }
   }
 
@@ -1715,6 +1931,7 @@ class View {
     const x = end.getBoundingClientRect().left + doc.scrollingElement.scrollLeft;
     this.pages = Math.max(1, Math.floor(x / (layout.width / layout.columns)) + 1);
     pad.style.left = Math.ceil(this.pages / layout.columns) * layout.width - 1 + 'px';
+    if (this.html != null && this.frame.id !== 'measure-page' && !(book instanceof PdfBook)) paintInk(this); // the text it's beside has moved
   }
 
   // Mark the running text, so its alignment can be changed: not lines the book centres or sets
@@ -1771,6 +1988,7 @@ function relayout(force = false) {
   if (!force && next.width === layout.width && document.activeElement?.matches('textarea, input[type="search"]')) return;
   hideDefinition();
   const fraction = pageFraction();
+  if (next.width !== layout.width || next.height !== layout.height) setZoom(1);
   layout = next;
   els.flip.classList.toggle('one', layout.columns === 1);
   els.flip.classList.toggle('two', layout.columns === 2);
@@ -1780,6 +1998,7 @@ function relayout(force = false) {
   if (!book || !currentPath) return;
   currentPage = landing(main, { at: held?.path === currentPath ? held.at : null, fraction });
   main.show(currentPage);
+  if (book instanceof PdfBook) { book.reshape(); book.measureMargins(); }
   updateChrome();
   savePosition();
   pagesShown(false);
@@ -1830,6 +2049,9 @@ const els = {
   sayNext: $('say-next'), saySpeed: $('say-speed'), sayVoice: $('say-voice'), sayClose: $('say-close'),
   saySleep: $('say-sleep'), saySleepLeft: $('say-sleep-left'), sleepMenu: $('sleep-menu'), sleepOptions: [...document.querySelectorAll('#sleep-menu button')],
   voices: $('voices'), voicesNote: $('voices-note'), voiceList: $('voice-list'),
+  penBtn: $('pen-btn'), penBar: $('pen-bar'), penStyle: $('pen-style'), penColors: $('pen-colors'), penSizes: [...document.querySelectorAll('.pen-sizes button')],
+  penTools: [...document.querySelectorAll('.pen-tools [data-tool]')], penNow: $('pen-now'), penUndo: $('pen-undo'), penFinger: $('pen-finger'), penClose: $('pen-close'),
+  zoomChip: $('zoom-chip'), zoomOut: $('zoom-out'), zoomIn: $('zoom-in'), zoomValue: $('zoom-value'),
   prev: $('prev'), next: $('next'), chapterName: $('chapter-name'), pageNo: $('page-no'), percent: $('percent'),
   progressFill: $('progress-fill'),
   smaller: $('smaller'), larger: $('larger'), sizeValue: $('size-value'), pagesNote: $('pages-note'),
@@ -1953,12 +2175,16 @@ async function startReading() {
   els.findStatus.textContent = '';
   found = null;
   loadMarks();
+  loadInk();
   for (const el of document.querySelectorAll('.text-only')) el.hidden = book instanceof PdfBook;
+  for (const el of document.querySelectorAll('.pdf-only')) el.hidden = !(book instanceof PdfBook);
+  setZoom(1);
 
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(book.storageKey)); } catch {}
   if (saved && book.zip.has(saved.path)) await show(saved.path, saved);
   else await show(book.spine[0]);
+  if (book instanceof PdfBook) book.measureMargins();
 }
 
 function renderToc(entries) {
@@ -2021,7 +2247,7 @@ const goChapter = dir => queueTurn(() => {
 });
 
 // Animate only the turn nobody is waiting behind: a queue of key presses skips straight through.
-const flipping = () => animated() && pendingTurns <= 1;
+const flipping = () => animated() && pendingTurns <= 1 && !zoomed();
 
 function goTo(index, options) {
   if (!book || index < 0 || index >= book.spine.length) return;
@@ -2032,9 +2258,9 @@ function goTo(index, options) {
 function turn(dir) {
   if (!currentPath) return;
   const next = currentPage + dir * layout.columns;
-  if (next < 0) return goTo(currentIndex - 1, { atEnd: true });
+  if (next < 0) return goTo(currentIndex - 1, { atEnd: true, backwards: true });
   if (next >= main.pages) return goTo(currentIndex + 1);
-  return render(currentPath, { page: next, pages: main.pages });
+  return render(currentPath, { page: next, pages: main.pages, backwards: dir < 0 });
 }
 
 // The first page of the screenful that holds page `p`, in a chapter of `n` pages.
@@ -2083,6 +2309,7 @@ async function render(path, options = {}) {
   }
   currentPage = landing(main, options);
   main.show(currentPage);
+  if (zoomed() && (newChapter || currentPage !== from.page)) zoomToCorner(options.backwards ? -1 : 1);
   updateChrome();
   holdPlace();
   savePosition();
@@ -2113,6 +2340,7 @@ let flips = [];
 
 function raiseCover(dir) {
   const two = layout.columns === 2;
+  copyInk(); // the copies have what you've just written
   els.flip.classList.toggle('fwd', dir > 0);
   els.flip.classList.toggle('bwd', dir < 0);
   rest.show(currentPage);
@@ -2529,6 +2757,7 @@ function onFrameScroll() {
 }
 
 function onFrameClick(e) {
+  if (swallowClick || (fingerWrites() && e.isTrusted && e.pointerType !== 'pen')) { e.preventDefault(); return; } // that was writing
   const link = e.target.closest?.('a');
   const href = link && (link.getAttribute('href') ?? link.getAttributeNS(XLINK, 'href'));
   if (href != null) {
@@ -2547,49 +2776,297 @@ function onFrameClick(e) {
   if (!frame.contentWindow.getSelection().isCollapsed) return;
   const mark = markAt(e.clientX, e.clientY);
   if (mark) { openMark(mark); return; }
-  const edge = matchMedia('(pointer: coarse)').matches ? layout.width * 0.3 : layout.margin;
-  if (e.clientX < edge) turnPage(-1);
-  else if (e.clientX > layout.width - edge) turnPage(1);
+  const edge = matchMedia('(pointer: coarse)').matches ? layout.width * (zoomed() ? .12 : .3) : layout.margin;
+  const x = zoom.x + e.clientX * zoom.scale; // on screen
+  if (x < edge) turnPage(-1);
+  else if (x > layout.width - edge) turnPage(1);
 }
 
 // A flick of the wheel or trackpad turns one page; the rest of the gesture is ignored.
 let wheelSum = 0, wheelSpent = false, wheelQuiet = 0;
 function onWheel(e) {
-  if (e.ctrlKey) return; // pinch to zoom
+  const unit = e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? 400 : 1;
+  if (e.ctrlKey) { // a pinch on a trackpad, or the wheel with Ctrl held
+    if (!canZoom()) return;
+    e.preventDefault();
+    if (!els.define.hidden) hideDefinition(true);
+    setZoom(zoom.scale * Math.exp(-between(-20, e.deltaY * unit, 20) * .01), zoom.x + e.clientX * zoom.scale, zoom.y + e.clientY * zoom.scale, { moving: true });
+    return;
+  }
   e.preventDefault();
   clearTimeout(wheelQuiet);
   wheelQuiet = setTimeout(() => { wheelSum = 0; wheelSpent = false; }, 150);
+  if (wheelSpent !== true && zoomed()) { // move over the page; at its end, the next flick turns it
+    const { x, y } = zoom;
+    zoom.x -= e.deltaX * unit;
+    zoom.y -= e.deltaY * unit;
+    placeZoom(true);
+    if (Math.abs(zoom.x - x) > .5 || Math.abs(zoom.y - y) > .5) { wheelSpent = 'moving'; return; }
+  }
   if (wheelSpent) return;
   const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-  wheelSum += delta * (e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? 400 : 1);
+  wheelSum += delta * unit;
   if (Math.abs(wheelSum) < 40) return;
   wheelSpent = true;
   turnPage(Math.sign(wheelSum));
 }
 
-// A sideways swipe turns the page.
-let touchStart = null;
-function onTouchStart(e) {
-  const t = e.touches[0];
-  touchStart = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+/* ---------- Zooming into a PDF ---------- */
+
+// Pinch, tap twice or use the buttons to zoom into a PDF's page, and drag to move around it. The
+// book page is enlarged where it is, frame and all, so selecting, highlights and handwriting go on
+// working; once the zoom settles, the page is drawn again as sharp as it needs to be. A swipe
+// still turns the page when there's no more of it that way.
+const ZOOM_MAX = 6, ZOOM_STEPS = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6];
+const zoom = { scale: 1, x: 0, y: 0 }; // how much larger the frame is, and where its corner is
+let zoomSettles = 0, zoomGlide = 0;
+
+const zoomed = () => zoom.scale > 1.01;
+const canZoom = () => book instanceof PdfBook;
+const between = (low, value, high) => Math.max(low, Math.min(high, value));
+
+// How far the frame's corner can go: to the edges of the pages on screen, not beyond.
+function zoomRange() {
+  const { width: W, height: H } = layout, { scale } = zoom;
+  let left = W, top = H;
+  for (let n = 0; n < layout.columns; n++) {
+    const sheet = main.doc?.getElementById(`page-${currentIndex * PDF_PAGES_PER_FILE + currentPage + n + 1}`)?.firstElementChild.getBoundingClientRect();
+    if (sheet?.width) { left = Math.min(left, sheet.left, W - sheet.right); top = Math.min(top, sheet.top, H - sheet.bottom); }
+  }
+  if (left === W) left = top = 0;
+  left = Math.max(0, left - 6);
+  top = Math.max(0, top - 6);
+  const range = (size, edge) => {
+    const shown = (size - 2 * edge) * scale;
+    return shown <= size ? [size * (1 - scale) / 2, size * (1 - scale) / 2] : [size - (size - edge) * scale, -edge * scale];
+  };
+  return { x: range(W, left), y: range(H, top) };
 }
+
+function placeZoom(moving = false) {
+  if (zoomed()) {
+    const { x, y } = zoomRange();
+    zoom.x = between(x[0], zoom.x, x[1]);
+    zoom.y = between(y[0], zoom.y, y[1]);
+    frame.style.transform = `translate(${zoom.x.toFixed(2)}px, ${zoom.y.toFixed(2)}px) scale(${zoom.scale.toFixed(4)})`;
+  } else {
+    zoom.scale = 1;
+    zoom.x = zoom.y = 0;
+    frame.style.transform = '';
+  }
+  // While it moves, the page is moved as a picture; then it's painted afresh at its new size.
+  frame.style.willChange = moving && zoomed() ? 'transform' : '';
+  els.zoomChip.hidden = !zoomed();
+  els.flip.classList.toggle('zoomed', zoomed());
+  els.zoomChip.textContent = els.zoomValue.textContent = `${Math.round(zoom.scale * 100)}%`;
+  els.zoomOut.disabled = !zoomed();
+  els.zoomIn.disabled = zoom.scale >= ZOOM_MAX;
+  clearTimeout(zoomSettles);
+  if (moving) zoomSettles = setTimeout(() => placeZoom(), 160);
+  else if (zoomed()) book.draw();
+}
+
+// Zoom to `scale`, keeping the point of the page at (x, y) on screen where it is.
+function setZoom(scale, x = layout.width / 2, y = layout.height / 2, { moving = false, smooth = false } = {}) {
+  cancelAnimationFrame(zoomGlide);
+  const next = between(1, scale, ZOOM_MAX), px = (x - zoom.x) / zoom.scale, py = (y - zoom.y) / zoom.scale;
+  if (smooth && animated()) {
+    frame.style.transition = 'transform .22s cubic-bezier(.2, .7, .3, 1)';
+    setTimeout(() => { frame.style.transition = ''; }, 260);
+  } else frame.style.transition = '';
+  zoom.scale = next;
+  zoom.x = x - px * next;
+  zoom.y = y - py * next;
+  placeZoom(moving);
+}
+
+function stepZoom(dir) {
+  hideDefinition(true);
+  const steps = dir > 0 ? ZOOM_STEPS : [...ZOOM_STEPS].reverse();
+  setZoom(steps.find(step => (step - zoom.scale) * dir > 0.02) ?? zoom.scale, undefined, undefined, { smooth: true });
+}
+
+// After turning a page: its top left, or going backwards its end.
+function zoomToCorner(dir) {
+  const { x, y } = zoomRange();
+  zoom.x = dir > 0 ? x[1] : x[0];
+  zoom.y = dir > 0 ? y[1] : y[0];
+  placeZoom();
+}
+
+// Move so that a part of the page, given as a rectangle in the frame, is on screen.
+function zoomToShow(rect) {
+  if (!zoomed() || !rect) return;
+  const { scale } = zoom, left = zoom.x + rect.left * scale, top = zoom.y + rect.top * scale;
+  const right = zoom.x + rect.right * scale, bottom = zoom.y + rect.bottom * scale;
+  const x = left < 0 || right > layout.width ? layout.width * .15 - left : 0, y = top < 0 || bottom > layout.height * .9 ? layout.height * .25 - top : 0;
+  if (!x && !y) return;
+  setZoom(scale, 0, 0, { smooth: true });
+  zoom.x += x;
+  zoom.y += y;
+  placeZoom();
+}
+
+// Read on: down the zoomed page while there's more of it, then the next page. False when not zoomed.
+function readOn(dir) {
+  if (!zoomed()) return false;
+  const { y } = zoomRange();
+  if (dir > 0 ? zoom.y <= y[0] + 2 : zoom.y >= y[1] - 2) return false;
+  setZoom(zoom.scale, 0, 0, { smooth: true });
+  zoom.y -= dir * layout.height * .85;
+  placeZoom();
+  return true;
+}
+
+/* --- With your fingers --- */
+
+let gesture = null; // under way: { fingers, from: the touches' middle and spread, zoom at the start, … }
+let lastTap = null;
+
+const spreadOf = touches => {
+  const [a, b = a] = touches;
+  return { x: (a.screenX + b.screenX) / 2, y: (a.screenY + b.screenY) / 2, apart: Math.hypot(a.screenX - b.screenX, a.screenY - b.screenY),
+    inFrame: { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 } };
+};
+
+function startGesture(e) {
+  cancelAnimationFrame(zoomGlide);
+  const from = spreadOf(e.touches);
+  gesture = {
+    fingers: e.touches.length, from, start: { ...zoom }, when: e.timeStamp, moved: false, last: from, speed: { x: 0, y: 0 }, at: e.timeStamp,
+    middle: { x: zoom.x + from.inFrame.x * zoom.scale, y: zoom.y + from.inFrame.y * zoom.scale }, // on screen
+    edges: zoomed() ? zoomRange() : null,
+  };
+}
+
+function moveGesture(e) {
+  if (!gesture || e.touches.length !== gesture.fingers) return;
+  const now = spreadOf(e.touches), { from, start, middle } = gesture, dx = now.x - from.x, dy = now.y - from.y;
+  if (!gesture.moved && Math.hypot(dx, dy) < 6 && Math.abs(now.apart - from.apart) < 6) return;
+  if (!gesture.moved) { gesture.moved = true; if (canZoom() && (gesture.fingers > 1 || zoomed())) hideDefinition(true); }
+  const passed = Math.max(1, e.timeStamp - gesture.at);
+  gesture.speed = { x: .6 * (now.x - gesture.last.x) / passed + .4 * gesture.speed.x, y: .6 * (now.y - gesture.last.y) / passed + .4 * gesture.speed.y };
+  gesture.last = now;
+  gesture.at = e.timeStamp;
+  if (!canZoom()) return;
+  if (gesture.fingers === 2) {
+    const px = (middle.x - start.x) / start.scale, py = (middle.y - start.y) / start.scale;
+    zoom.scale = between(1, start.scale * now.apart / Math.max(20, from.apart), ZOOM_MAX);
+    zoom.x = middle.x + dx - px * zoom.scale;
+    zoom.y = middle.y + dy - py * zoom.scale;
+    placeZoom(true);
+  } else if (zoomed()) {
+    zoom.x = start.x + dx;
+    zoom.y = start.y + dy;
+    placeZoom(true);
+  }
+}
+
+// The page carries on a little after a flick.
+function glide({ x, y }) {
+  let last = performance.now();
+  const step = now => {
+    const passed = Math.min(40, now - last), slower = Math.exp(-passed / 260);
+    last = now;
+    zoom.x += x * passed;
+    zoom.y += y * passed;
+    x *= slower;
+    y *= slower;
+    placeZoom(true);
+    if (Math.hypot(x, y) > .03 && zoomed()) zoomGlide = requestAnimationFrame(step);
+  };
+  zoomGlide = requestAnimationFrame(step);
+}
+
+// A sideways swipe turns the page: with one finger, or with two if they stay as far apart.
+function onTouchStart(e) {
+  // What a pen or a writing finger does isn't a swipe; nor is a hand resting on the page as you write.
+  if (stroke || e.touches.length > 2 || penNear()) {
+    gesture = null;
+    if (e.cancelable) e.preventDefault();
+    return;
+  }
+  startGesture(e);
+  if (e.touches.length === 2 && e.cancelable && (canZoom() || fingerWrites())) e.preventDefault(); // the browser would zoom the whole reader
+}
+
+// Something in the book that scrolls by itself, such as a wide table.
+function scrollerAt(el) {
+  for (; el?.parentElement && el !== main.doc.body; el = el.parentElement) {
+    if (el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1) continue;
+    const { overflowX, overflowY } = main.doc.defaultView.getComputedStyle(el);
+    if (/auto|scroll/.test(overflowX + overflowY)) return el;
+  }
+  return null;
+}
+
+function onTouchMove(e) {
+  if (stroke) { if (e.cancelable) e.preventDefault(); return; }
+  // Left to the browser, a swipe is a scroll that goes nowhere, and the next tap only stops it.
+  if (gesture && e.cancelable && (gesture.fingers === 2 ? canZoom() || fingerWrites() : !scrollerAt(e.target))) e.preventDefault();
+  moveGesture(e);
+}
+
 function onTouchEnd(e) {
-  const t = e.changedTouches[0];
-  if (!touchStart || !t) return;
-  const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
-  touchStart = null;
-  if (!frame.contentWindow.getSelection().isCollapsed) return;
-  if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) turnPage(dx < 0 ? 1 : -1);
+  const done = gesture;
+  gesture = null;
+  if (!done) return;
+  if (e.touches.length) { // one of two lifted: the other goes on moving a zoomed page
+    if (done.fingers === 2 && !swiped(done, e) && zoomed()) { startGesture(e); gesture.after = true; }
+    return;
+  }
+  const end = spreadOf(e.changedTouches);
+  if (done.fingers === 1 && Math.hypot(end.x - done.last.x, end.y - done.last.y) > 1) { // the last of the movement
+    gesture = done;
+    moveGesture({ touches: e.changedTouches, timeStamp: e.timeStamp });
+    gesture = null;
+  }
+  if (!done.moved) { if (done.fingers === 1 && !done.after) tapped(done, e); return; }
+  lastTap = null;
+  if (!swiped(done, e) && zoomed() && done.fingers === 1 && e.timeStamp - done.at < 60 && Math.hypot(done.speed.x, done.speed.y) > .25) glide(done.speed);
+}
+
+function swiped({ from, last, start, when, fingers, edges, after }, e) {
+  const dx = last.x - from.x, dy = last.y - from.y, dir = dx < 0 ? 1 : -1;
+  if (after || Math.abs(dx) <= 40 || Math.abs(dx) <= 1.5 * Math.abs(dy)) return false;
+  if (fingers === 1 && !frame.contentWindow.getSelection().isCollapsed) return false;
+  if (fingers === 2 && (zoomed() || start.scale > 1.01 || Math.abs(last.apart - from.apart) > 60)) return false;
+  // Zoomed in, a quick swipe turns the page from its edge.
+  if (edges && (Math.abs(dx) < 60 || e.timeStamp - when > 450 || (dir > 0 ? start.x > edges.x[0] + 2 : start.x < edges.x[1] - 2))) return false;
+  turnPage(dir);
+  return true;
+}
+
+// Two taps on the middle of a PDF's page zoom in there, and out again.
+function tapped({ middle }, e) {
+  const before = lastTap;
+  lastTap = canZoom() ? { ...middle, when: e.timeStamp } : null;
+  if (!before || !lastTap || e.timeStamp - before.when > 320 || Math.hypot(middle.x - before.x, middle.y - before.y) > 32) return;
+  if (!zoomed() && (middle.x < layout.width * .3 || middle.x > layout.width * .7)) return; // those turn pages
+  lastTap = null;
+  if (e.cancelable) e.preventDefault();
+  hideDefinition(true);
+  setZoom(zoomed() ? 1 : 2, middle.x, middle.y, { smooth: true });
 }
 
 function wireFrame() {
   const doc = frame.contentDocument;
+  gesture = lastTap = stroke = null; // those were in the chapter before
   for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) doc.addEventListener(type, active, { passive: true });
+  doc.addEventListener('pointerdown', onInkDown); // before the others: they leave alone what the pen takes
+  doc.addEventListener('pointermove', onInkMove);
+  doc.addEventListener('pointerup', onInkUp);
+  doc.addEventListener('pointercancel', onInkUp);
+  for (const type of ['mousedown', 'selectstart', 'dragstart', 'contextmenu']) doc.addEventListener(type, e => { if (stroke) e.preventDefault(); });
+  updatePen();
   doc.addEventListener('click', onFrameClick);
   doc.addEventListener('keydown', onKey);
   doc.addEventListener('wheel', onWheel, { passive: false });
-  doc.addEventListener('touchstart', onTouchStart, { passive: true });
-  doc.addEventListener('touchend', onTouchEnd, { passive: true });
+  doc.addEventListener('touchstart', onTouchStart, { passive: false });
+  doc.addEventListener('touchmove', onTouchMove, { passive: false });
+  doc.addEventListener('touchend', onTouchEnd, { passive: false });
+  doc.addEventListener('touchcancel', () => { gesture = null; });
+  doc.addEventListener('gesturestart', e => e.preventDefault()); // Safari's own zoom
   doc.addEventListener('selectionchange', onSelectionChange);
   doc.addEventListener('pointerdown', onPointer);
   doc.addEventListener('pointerup', onPointer);
@@ -2610,6 +3087,7 @@ function onKey(e) {
     els.findInput.select();
     return;
   }
+  if (penOpen && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && !e.target.closest?.('input, textarea')) { e.preventDefault(); undoInk(); return; }
   if (review && !els.welcome.hidden && (e.key === '1' || e.key === '2') && !e.ctrlKey && !e.metaKey && !e.altKey) { answerCard(e.key === '2'); return; }
   if (e.key === 'Escape' && book && els.reader.hidden && !e.target.closest?.('input')) { showReader(); return; }
   if (!book || els.reader.hidden || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
@@ -2618,6 +3096,12 @@ function onKey(e) {
   if (e.key === 'Escape' && tocOpen) { setToc(false); els.tocBtn.focus(); return; }
   if (e.key === 'Escape' && !els.define.hidden) { hideDefinition(true); return; }
   if (tocOpen || e.target.closest?.('input, textarea, select, [popover], [contenteditable]')) return;
+  if (e.key === 'Escape' && penOpen) { setPen(false); return; }
+  if (canZoom() && (/^[+=-]$/.test(e.key) || (zoomed() && (e.key === '0' || e.key === 'Escape')))) {
+    e.preventDefault();
+    if (e.key === '0' || e.key === 'Escape') setZoom(1, undefined, undefined, { smooth: true }); else stepZoom(e.key === '-' ? -1 : 1);
+    return;
+  }
   let dir = TURN_KEYS[e.key];
   if (!dir) return;
   if (e.key === ' ') {
@@ -2626,6 +3110,7 @@ function onKey(e) {
   }
   e.preventDefault();
   if (e.repeat && pendingTurns) return; // holding a key turns one page per flip
+  if (!/^Arrow(Left|Right)$/.test(e.key) && readOn(dir)) return;
   turnPage(dir);
 }
 
@@ -2977,6 +3462,7 @@ function goToPlace(path, part, { lit = false, fraction = 0 } = {}) {
     if (lit) found = { path, part };
     await render(path, options);
     for (const view of views) paintMarks(view);
+    if (zoomed()) zoomToShow(part.end > part.start ? rangeOf(main.doc, part)?.getClientRects()[0] : null);
     frame.contentWindow?.focus();
   });
 }
@@ -2995,15 +3481,17 @@ function placeButton(onClick, ...children) {
 
 const span = (className, ...children) => { const el = document.createElement('span'); el.className = className; el.append(...children); return el; };
 
+// All that's yours in the book, in its order: highlights, bookmarks and handwriting.
+const allNotes = () => [...marks.list, ...ink.list].sort(byPlace);
+
 function renderNotes() {
-  const { list } = marks;
-  const highlights = list.filter(mark => mark.type === 'highlight').length, bookmarks = list.length - highlights;
+  const list = allNotes(), many = type => list.filter(mark => mark.type === type).length;
   const count = (n, word) => (n ? `${n} ${word}${n === 1 ? '' : 's'}` : '');
-  els.notesCount.textContent = [count(highlights, 'highlight'), count(bookmarks, 'bookmark')].filter(Boolean).join(', ');
+  els.notesCount.textContent = [count(many('highlight'), 'highlight'), count(many('bookmark'), 'bookmark'), count(many('ink'), 'handwritten note')].filter(Boolean).join(', ');
   els.notesExport.hidden = !list.length;
   if (!list.length) {
     els.notesList.replaceChildren(Object.assign(document.createElement('p'), {
-      className: 'toc-none', textContent: 'Nothing here yet. Select some text to highlight it or add a note, or press the ribbon at the top to bookmark a page.',
+      className: 'toc-none', textContent: 'Nothing here yet. Select some text to highlight it or add a note, press the ribbon at the top to bookmark a page, or write on the page with a pen.',
     }));
     return;
   }
@@ -3018,13 +3506,17 @@ function renderNotes() {
       kind.append(mark.parts[0].n ? `Bookmark · page ${mark.parts[0].n}` : 'Bookmark');
       children.push(kind);
     }
-    if (mark.quote) children.push(span('place-quote', mark.type === 'bookmark' ? `${mark.quote}…` : mark.quote));
+    if (mark.type === 'ink') {
+      if (mark.parts[0].n) children.push(span('place-kind', `Page ${mark.parts[0].n}`));
+      children.push(inkPicture(mark));
+      if (mark.quote) children.push(span('place-note', `beside “${mark.quote}…”`));
+    } else if (mark.quote) children.push(span('place-quote', mark.type === 'bookmark' ? `${mark.quote}…` : mark.quote));
     if (mark.note) children.push(span('place-note', mark.note));
     const row = placeButton(() => goToPlace(mark.path, mark.parts[0], mark), ...children);
     if (mark.color) row.dataset.color = mark.color;
     const x = Object.assign(document.createElement('button'), { type: 'button', className: 'place-remove', textContent: '×', title: 'Delete' });
-    x.setAttribute('aria-label', mark.type === 'bookmark' ? 'Delete this bookmark' : 'Delete this highlight');
-    x.addEventListener('click', () => removeMark(mark));
+    x.setAttribute('aria-label', `Delete this ${{ bookmark: 'bookmark', ink: 'handwriting' }[mark.type] || 'highlight'}`);
+    x.addEventListener('click', () => (mark.type === 'ink' ? removeInk(mark) : removeMark(mark)));
     row.append(x);
     rows.push(row);
   }
@@ -3036,8 +3528,9 @@ function notesAsText() {
   const lines = [`# ${book.title}`, ''];
   if (book.authors.length) lines.push(`by ${book.authors.join(', ')}`, '');
   let chapter = null;
-  for (const mark of marks.list) {
+  for (const mark of allNotes()) {
     if (mark.chapter !== chapter) { chapter = mark.chapter; if (chapter) lines.push(`## ${chapter}`, ''); }
+    if (mark.type === 'ink') { lines.push(`(Handwriting${mark.parts[0].n ? `, page ${mark.parts[0].n}` : ''}${mark.quote ? ` beside “${mark.quote}…”` : ''})`, ''); continue; }
     if (mark.type === 'bookmark') lines.push(`Bookmark${mark.parts[0].n ? `, page ${mark.parts[0].n}` : ''}${mark.quote ? `: “${mark.quote}…”` : ''}`, '');
     else lines.push(...mark.quote.split('\n').flatMap((line, i) => (i ? ['>', `> ${line}`] : [`> ${line}`])), '');
     if (mark.note) lines.push(`Note: ${mark.note}`, '');
@@ -3062,6 +3555,607 @@ async function sendText(title, text) {
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'text/markdown' })), download: name });
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+
+/* ---------- Writing with a pen ---------- */
+
+// A pen writes on the page as it is; a finger goes on turning pages, unless you have it write too
+// (with the button at the top). What you write is kept in strokes, in units of 1/200 of an em. On a
+// PDF they're placed on the page, taking it to be 36 ems wide, so they stay exactly where you put
+// them. In an EPUB, whose pages change with the text size, each piece of writing goes with the line
+// of text it was written beside.
+const INK_EM = 200, PDF_EMS = 36;
+const PEN_COLORS = { pen: ['ink', 'blue', 'red', 'green'], marker: MARK_COLORS };
+const PEN_SIZES = { pen: [.085, .14, .26], marker: [.8, 1.2, 1.8] }; // in ems
+const ink = { key: null, list: [], undo: [], dirty: new Set(), stale: false };
+// An item of the list: { id, type: 'ink', book, path, parts: [place], x, chapter, quote, created, fraction, strokes: [{ tool, color, width, points: [x, y, pressure, …] }] }
+const pen = (() => {
+  const defaults = { tool: 'pen', pen: { color: 'ink', size: 1 }, marker: { color: 'yellow', size: 1 }, finger: null, seen: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem('reader:pen')) || {};
+    for (const tool of ['pen', 'marker']) {
+      if (PEN_COLORS[tool].includes(saved[tool]?.color)) defaults[tool].color = saved[tool].color;
+      if (PEN_SIZES[tool][saved[tool]?.size]) defaults[tool].size = saved[tool].size;
+    }
+    if (typeof saved.finger === 'boolean') defaults.finger = saved.finger;
+    if (['pen', 'marker'].includes(saved.tool)) defaults.tool = saved.tool;
+    defaults.seen = !!saved.seen;
+  } catch {}
+  return defaults;
+})();
+const savePen = () => { try { localStorage.setItem('reader:pen', JSON.stringify(pen)); } catch {} };
+let penOpen = false;
+
+// Does a finger (or the mouse) write now? With a pen about, not unless you ask.
+const fingerWrites = () => penOpen && (pen.finger ?? !pen.seen);
+
+/* --- Kept with the book --- */
+
+async function loadInk() {
+  saveInk();
+  const { key } = book;
+  Object.assign(ink, { key, list: [], undo: [], stale: false });
+  updatePen();
+  try {
+    const saved = await store(['ink'], 'readonly', s => s.index('book').getAll(key));
+    if (ink.key !== key) return;
+    const mine = new Set(ink.list.map(item => item.id)); // written in the meantime
+    ink.list = [...saved.filter(item => !mine.has(item.id)), ...ink.list].sort(byPlace);
+  } catch (err) { console.warn('Your handwriting couldn’t be read', err); }
+  if (ink.key === key) for (const view of views) paintInk(view);
+  if (tocOpen && drawerPanel === 'notes') renderNotes();
+}
+
+let inkTimer = 0;
+function inkChanged(...items) {
+  for (const item of items) ink.dirty.add(item);
+  ink.stale = true;
+  updatePen();
+  if (tocOpen && drawerPanel === 'notes') renderNotes();
+  clearTimeout(inkTimer);
+  inkTimer = setTimeout(() => { saveInk(); if (!pendingTurns) copyInk(); }, 500);
+}
+
+function saveInk() {
+  clearTimeout(inkTimer);
+  if (!ink.dirty.size) return;
+  const items = [...ink.dirty];
+  ink.dirty.clear();
+  store(['ink'], 'readwrite', s => { for (const item of items) if (item.strokes.length) s.put(item); else s.delete(item.id); })
+    .catch(err => { console.warn(err); toast('Your writing couldn’t be saved: the browser’s storage may be full or switched off.'); });
+  navigator.storage?.persist?.().catch(() => {});
+}
+
+function copyInk() {
+  if (!ink.stale) return;
+  ink.stale = false;
+  for (const view of views) if (view !== main) paintInk(view);
+}
+
+/* --- Drawing it --- */
+
+const point = (stroke, i) => [stroke.points[i], stroke.points[i + 1], stroke.points[i + 2]];
+const thickness = (width, pressure) => width * (.5 + pressure / 100); // pressed half way, a line has its own width
+
+// A stroke as curves through its points. A pen's line changes thickness with the pressure, so it's
+// in pieces, each of one thickness, that run into each other.
+function strokeCurves({ width, points, tool }) {
+  const pieces = [], n = points.length / 3;
+  const at = i => [points[3 * i], points[3 * i + 1]], f = v => +v.toFixed(1);
+  let d = '', level = null, from = at(0), length = 0, pressure = points[2];
+  const begin = () => { d = `M${f(from[0])} ${f(from[1])}`; length = 0; };
+  const end = () => { if (length) pieces.push({ d, width: level }); };
+  begin();
+  for (let i = 1; i < n; i++) {
+    pressure += (points[3 * i + 2] - pressure) * .5; // evened out
+    const now = tool === 'marker' ? width : Math.max(width / 4, Math.round(thickness(width, pressure) / width * 12) / 12 * width);
+    if (level == null) level = now;
+    if (now !== level || length > 60) { end(); begin(); level = now; }
+    const [x, y] = at(i), last = i === n - 1, to = last ? [x, y] : [(x + at(i + 1)[0]) / 2, (y + at(i + 1)[1]) / 2];
+    d += `Q${f(x)} ${f(y)} ${f(to[0])} ${f(to[1])}`;
+    from = to;
+    length++;
+  }
+  if (n === 1) { level = tool === 'marker' ? width : thickness(width, points[2]) * 1.3; d += 'h.1'; length = 1; } // a dot
+  end();
+  return pieces;
+}
+
+const strokeClass = ({ tool, color }) => {
+  const kind = tool === 'marker' ? 'marker' : 'pen';
+  return `ink-stroke ink-${kind} ink-${PEN_COLORS[kind].includes(color) ? color : PEN_COLORS[kind][0]}`;
+};
+// Is this a stroke? What's in a backup may not be.
+const isStroke = stroke => Array.isArray(stroke?.points) && stroke.points.length >= 3 && stroke.points.length % 3 === 0 && stroke.points.every(Number.isFinite) && Number.isFinite(stroke.width) && stroke.width > 0;
+const drawnStrokes = new WeakMap(); // stroke -> its markup
+function strokeMarkup(stroke) {
+  let markup = drawnStrokes.get(stroke);
+  if (markup == null) {
+    markup = `<g class="${strokeClass(stroke)}">${strokeCurves(stroke).map(({ d, width }) => `<path d="${d}" stroke-width="${width.toFixed(1)}"/>`).join('')}</g>`;
+    drawnStrokes.set(stroke, markup);
+  }
+  return markup;
+}
+
+// The space some writing takes up, in its units.
+const strokeBounds = new WeakMap();
+function boundsOf(strokes) {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const stroke of strokes) {
+    let b = strokeBounds.get(stroke);
+    if (!b) {
+      b = [Infinity, Infinity, -Infinity, -Infinity];
+      const { points, width } = stroke;
+      for (let i = 0; i < points.length; i += 3) { b[0] = Math.min(b[0], points[i]); b[1] = Math.min(b[1], points[i + 1]); b[2] = Math.max(b[2], points[i]); b[3] = Math.max(b[3], points[i + 1]); }
+      b = [b[0] - width, b[1] - width, b[2] + width, b[3] + width];
+      strokeBounds.set(stroke, b);
+    }
+    x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]);
+  }
+  return { x0, y0, x1, y1 };
+}
+
+const emOf = doc => parseFloat(doc.defaultView.getComputedStyle(doc.body).fontSize) || 16;
+
+// Where some writing goes in a chapter, in the layout it has now: its corner, and how large a unit
+// is. It keeps its place beside its line, moved in or made smaller if it would leave the page.
+function placeInk(view, item) {
+  const { doc } = view, column = layout.width / layout.columns, part = item.parts[0];
+  const rect = part.text ? rangeOf(doc, part)?.getClientRects()[0] : null;
+  if (part.text && !rect) return null; // its words are gone
+  const scrolled = doc.scrollingElement.scrollLeft;
+  const page = rect ? Math.floor((rect.left + scrolled + 1) / column) : Math.round((item.fraction || 0) * (view.pages - 1));
+  const left = page * column + layout.margin, wide = column - 2 * layout.margin;
+  let unit = emOf(doc) / INK_EM, x = left + item.x * wide, y = rect ? rect.top : 0;
+  if (item.strokes.length) {
+    const b = boundsOf(item.strokes), screen = page - page % layout.columns;
+    const [minX, maxX, minY, maxY] = [screen * column + 1, screen * column + layout.width - 1, 1, layout.height - 1];
+    const fit = Math.min(1, (maxX - minX) / ((b.x1 - b.x0) * unit), (maxY - minY) / ((b.y1 - b.y0) * unit));
+    unit *= fit;
+    x += Math.max(0, minX - (x + b.x0 * unit)) - Math.max(0, x + b.x1 * unit - maxX);
+    y += Math.max(0, minY - (y + b.y0 * unit)) - Math.max(0, y + b.y1 * unit - maxY);
+  }
+  return { x, y, unit, page };
+}
+
+// On a PDF's page.
+function placeOnPage(doc, n) {
+  const full = doc.getElementById(`page-${n}`)?.querySelector('.reader-pdf-full');
+  if (!full) return null;
+  const rect = full.getBoundingClientRect();
+  return { full, rect, x: rect.left + doc.scrollingElement.scrollLeft, y: rect.top, unit: rect.width / (PDF_EMS * INK_EM), page: (n - 1) % PDF_PAGES_PER_FILE };
+}
+
+const SVG = 'http://www.w3.org/2000/svg';
+
+function paintInk(view, only = null) {
+  const { doc } = view;
+  if (!doc?.body || !book || view.html == null || ink.key !== book.key) return;
+  const { path } = doc.documentElement.dataset, pdf = book instanceof PdfBook;
+  let layer = null;
+  if (!pdf) {
+    layer = doc.getElementById('reader-ink');
+    if (!layer) { layer = doc.createElement('div'); layer.id = 'reader-ink'; doc.documentElement.append(layer); }
+  }
+  view.ink ??= new Map(); // the pictures in this frame: id -> svg
+  if (view.inkIn !== doc) { view.ink = new Map(); view.inkIn = doc; }
+  const items = only ? [only] : ink.list.filter(item => item.path === path);
+  if (!only) for (const [id, svg] of view.ink) if (!items.some(item => item.id === id)) { svg.remove(); view.ink.delete(id); }
+  for (const item of items) {
+    let svg = view.ink.get(item.id);
+    const place = item.path !== path || !item.strokes.length ? null : pdf ? placeOnPage(doc, item.parts[0].n) : placeInk(view, item);
+    if (!place) { svg?.remove(); view.ink.delete(item.id); continue; }
+    if (!svg) {
+      svg = doc.createElementNS(SVG, 'svg');
+      svg.setAttribute('class', 'reader-ink');
+      svg.setAttribute('preserveAspectRatio', 'none');
+      view.ink.set(item.id, svg);
+    }
+    const parent = pdf ? place.full : layer;
+    if (svg.parentNode !== parent) parent.append(svg);
+    if (pdf) svg.setAttribute('viewBox', `0 0 ${PDF_EMS * INK_EM} ${(PDF_EMS * INK_EM / (book.ratios.get(item.parts[0].n) || book.ratio)).toFixed(1)}`);
+    else {
+      const b = boundsOf(item.strokes), w = b.x1 - b.x0, h = b.y1 - b.y0;
+      svg.setAttribute('viewBox', `${b.x0} ${b.y0} ${w} ${h}`);
+      svg.style.cssText = `left:${(place.x + b.x0 * place.unit).toFixed(2)}px;top:${(place.y + b.y0 * place.unit).toFixed(2)}px;width:${(w * place.unit).toFixed(2)}px;height:${(h * place.unit).toFixed(2)}px`;
+    }
+    // Usually there's one more stroke than before.
+    const have = svg.strokes || [];
+    if (have.length > item.strokes.length || have.some((stroke, i) => stroke !== item.strokes[i])) svg.innerHTML = item.strokes.map(strokeMarkup).join('');
+    else if (have.length < item.strokes.length) svg.insertAdjacentHTML('beforeend', item.strokes.slice(have.length).map(strokeMarkup).join(''));
+    svg.strokes = [...item.strokes];
+  }
+}
+
+/* --- Writing --- */
+
+let stroke = null; // being written: { id, kind, tool, points: [x, y, pressure, …] in the frame, … }
+let penAt = -Infinity, swallowClick = false; // when the pen was last near the page
+const penNear = () => performance.now() - penAt < 500;
+
+function onInkDown(e) {
+  if (e.pointerType === 'pen') {
+    penAt = performance.now();
+    gesture = null; // that was the hand holding it
+    if (stroke?.kind === 'touch') dropStroke();
+    if (!pen.seen) { pen.seen = true; savePen(); updatePen(); }
+  } else if (penNear()) return;
+  if (stroke) { // another finger: this is a pinch or a swipe, not writing
+    if (stroke.kind === 'touch' && e.pointerType === 'touch') dropStroke();
+    return;
+  }
+  const writes = e.pointerType === 'pen' || (fingerWrites() && e.isPrimary && (e.pointerType !== 'mouse' || e.button === 0));
+  if (!writes || !book || tocOpen || e.target.closest?.('audio, video, input, textarea, select, button')) return;
+  e.preventDefault();
+  const erase = e.buttons & 34 || e.button === 5 || e.button === 2; // the other end of the pen, or its button held
+  stroke = {
+    id: e.pointerId, kind: e.pointerType, tool: erase ? 'eraser' : penOpen ? pen.tool : pen.tool === 'eraser' ? 'pen' : pen.tool, points: [], started: e.timeStamp,
+    x: e.clientX, y: e.clientY, waiting: !penOpen && !erase, // with the pen put away, a tap is still a tap
+    pressed: e.pointerType === 'pen', removed: [],
+  };
+  try { main.doc.documentElement.setPointerCapture(e.pointerId); } catch {}
+  if (stroke.waiting) stroke.hold = setTimeout(holdPen, 480);
+  else beginStroke();
+  addPoint(e);
+}
+
+function beginStroke() {
+  stroke.waiting = false;
+  clearTimeout(stroke.hold);
+  hideDefinition(true);
+  if (!penOpen) setPen(true);
+  const doc = main.doc, live = doc.createElementNS(SVG, 'svg');
+  live.setAttribute('class', 'reader-ink');
+  live.style.cssText = `left:${doc.scrollingElement.scrollLeft}px;top:0;width:${layout.width}px;height:${layout.height}px;will-change:transform`;
+  doc.documentElement.append(live);
+  stroke.live = live;
+  if (stroke.tool === 'eraser') {
+    live.innerHTML = `<circle r="${eraserSize().toFixed(1)}" fill="rgb(128 128 128 / .18)" stroke="rgb(128 128 128 / .7)" stroke-width="${(1 / zoom.scale).toFixed(2)}"/>`;
+    return;
+  }
+  // Its thickness in the frame: ems of this text, or of the PDF's page it's on.
+  if (book instanceof PdfBook) {
+    stroke.n = pageUnder(stroke.x, stroke.y);
+    stroke.unit = placeOnPage(doc, stroke.n).unit;
+  } else stroke.unit = emOf(doc) / INK_EM;
+  stroke.color = pen[stroke.tool].color;
+  stroke.width = PEN_SIZES[stroke.tool][pen[stroke.tool].size] * INK_EM * stroke.unit;
+  live.innerHTML = `<g class="${strokeClass(stroke)}"></g>`;
+}
+
+const eraserSize = () => 9 / zoom.scale;
+
+// The PDF page on screen at a point, or nearest to it.
+function pageUnder(x) {
+  const column = Math.max(0, Math.min(layout.columns - 1, Math.floor(x / (layout.width / layout.columns))));
+  return Math.min(book.count, currentIndex * PDF_PAGES_PER_FILE + currentPage + column + 1);
+}
+
+function addPoint(e) {
+  const { points } = stroke, x = e.clientX, y = e.clientY, n = points.length;
+  // Fingers and mice don't say how hard they press; some pens don't either.
+  const pressure = stroke.pressed && e.pressure > 0 ? Math.round(Math.min(1, e.pressure) * 100) : 50;
+  if (n && Math.hypot(x - points[n - 3], y - points[n - 2]) < .7 / zoom.scale) { points[n - 1] = Math.max(points[n - 1], pressure); return; }
+  points.push(x, y, pressure);
+}
+
+function onInkMove(e) {
+  if (e.pointerType === 'pen') penAt = performance.now();
+  if (!stroke || e.pointerId !== stroke.id) return;
+  e.preventDefault();
+  if (stroke.waiting) {
+    if (Math.hypot(e.clientX - stroke.x, e.clientY - stroke.y) < 5) return;
+    beginStroke();
+  }
+  const events = e.getCoalescedEvents?.() || [];
+  for (const each of events.length ? events : [e]) addPoint(each);
+  if (stroke.tool === 'eraser') eraseAlong(); else drawLive();
+}
+
+// The line so far. Only its last pieces change.
+function drawLive() {
+  const g = stroke.live.firstElementChild, pieces = strokeCurves(stroke);
+  while (g.childElementCount > pieces.length) g.lastElementChild.remove();
+  for (let i = Math.max(0, g.childElementCount - 2); i < pieces.length; i++) {
+    let path = g.children[i];
+    if (!path) { path = stroke.live.ownerDocument.createElementNS(SVG, 'path'); g.append(path); }
+    path.setAttribute('d', pieces[i].d);
+    path.setAttribute('stroke-width', pieces[i].width.toFixed(2));
+  }
+}
+
+function endStroke() {
+  const done = stroke;
+  stroke = null;
+  clearTimeout(done?.hold);
+  done?.live?.remove();
+  swallowClick = true;
+  setTimeout(() => { swallowClick = false; }, 60);
+  return done;
+}
+
+const dropStroke = () => { const done = endStroke(); if (done?.removed.length) finishErasing(done); };
+
+function onInkUp(e) {
+  if (e.pointerType === 'pen') penAt = performance.now();
+  if (!stroke || e.pointerId !== stroke.id) return;
+  if (e.type === 'pointercancel' && stroke.kind === 'touch') { dropStroke(); return; }
+  const done = endStroke();
+  if (done.waiting) { if (!done.held) penTap(done); return; }
+  if (done.tool === 'eraser') { finishErasing(done); return; }
+  keepStroke(done);
+}
+
+// A pen put away taps like a finger: on a link, a highlight or the edge of the page.
+function penTap({ x, y }) {
+  swallowClick = false;
+  const { doc } = main, target = doc.elementFromPoint(x, y);
+  target?.dispatchEvent(new doc.defaultView.MouseEvent('click', { clientX: x, clientY: y, button: 0, bubbles: true, cancelable: true, view: doc.defaultView }));
+}
+
+// And held still on a word, it selects it.
+function holdPen() {
+  if (!stroke?.waiting) return;
+  stroke.held = true;
+  const spot = caretAt(main.doc, stroke.x, stroke.y);
+  if (spot?.node.nodeType !== Node.TEXT_NODE) return;
+  const { data } = spot.node, inWord = i => i >= 0 && i < data.length && /[\p{L}\p{N}\p{M}'’-]/u.test(data[i]);
+  let start = spot.offset, end = spot.offset;
+  while (inWord(start - 1)) start--;
+  while (inWord(end)) end++;
+  if (start === end) return;
+  const range = main.doc.createRange(), selection = main.doc.getSelection();
+  range.setStart(spot.node, start);
+  range.setEnd(spot.node, end);
+  selection.removeAllRanges();
+  selection.addRange(range);
+  checkSelection();
+}
+
+function caretAt(doc, x, y) {
+  if (doc.caretPositionFromPoint) {
+    const at = doc.caretPositionFromPoint(x, y);
+    return at && { node: at.offsetNode, offset: at.offset };
+  }
+  const range = doc.caretRangeFromPoint?.(x, y);
+  return range && { node: range.startContainer, offset: range.startOffset };
+}
+
+// The line of text nearest to a point, as a place in the text.
+function lineNear(x, y) {
+  const { doc } = main, column = layout.width / layout.columns, c = between(0, Math.floor(x / column), layout.columns - 1);
+  const left = c * column + layout.margin, right = (c + 1) * column - layout.margin, step = emOf(doc) * .6;
+  for (let i = 0; i * step < layout.height; i++) {
+    for (const dy of i ? [i * step, -i * step] : [0]) {
+      if (y + dy < 0 || y + dy > layout.height) continue;
+      const spot = caretAt(doc, between(left + 1, x, right - 1), y + dy);
+      if (spot?.node.nodeType !== Node.TEXT_NODE || !doc.body.contains(spot.node) || !spot.node.data.trim()) continue;
+      const root = textIn(doc.body), node = root.nodes.indexOf(spot.node);
+      if (node < 0) continue;
+      let start = root.starts[node] + Math.min(spot.offset, spot.node.data.length - 1);
+      const end = Math.min(root.text.length, start + 60), part = { start, end, text: root.text.slice(start, end) };
+      const rect = rangeOf(doc, part)?.getClientRects()[0];
+      if (rect?.height && rect.left >= c * column - 1 && rect.left < (c + 1) * column) return part;
+    }
+  }
+  return null;
+}
+
+function keepStroke({ tool, color, width, points, n, unit, x, y }) {
+  const { doc } = main, pdf = book instanceof PdfBook, scrolled = doc.scrollingElement.scrollLeft;
+  const here = ink.list.filter(item => item.path === currentPath);
+  let item = null, place = null;
+  if (pdf) {
+    item = here.find(it => it.parts[0].n === n);
+    place = placeOnPage(doc, n);
+  } else {
+    // More of what's already there, if it's near; otherwise a new piece, beside its own line.
+    const near = emOf(doc) * 2.5;
+    let best = near;
+    for (const it of here) {
+      const box = main.ink?.get(it.id)?.getBoundingClientRect();
+      if (!box?.width || box.right < 0 || box.left > layout.width) continue;
+      let gap = Infinity;
+      for (let i = 0; i < points.length; i += 3) gap = Math.min(gap, Math.hypot(Math.max(box.left - points[i], 0, points[i] - box.right), Math.max(box.top - points[i + 1], 0, points[i + 1] - box.bottom)));
+      if (gap < best) { best = gap; item = it; }
+    }
+    if (item) place = placeInk(main, item);
+  }
+  const added = !item;
+  if (!item) {
+    const part = pdf ? { n, start: 0, end: 0, text: '' } : lineNear(x, y) || { start: 0, end: 0, text: '' };
+    const range = part.text ? rangeOf(doc, part) : null, column = layout.width / layout.columns, c = between(0, Math.floor(x / column), layout.columns - 1);
+    const root = part.text ? textIn(doc.body).text : '';
+    let start = part.start;
+    while (root && start > 0 && /\S/.test(root[start - 1])) start--; // from the start of the word
+    item = {
+      id: newId(), type: 'ink', book: book.key, path: currentPath, parts: [part], x: (x - c * column - layout.margin) / (column - 2 * layout.margin),
+      fraction: main.pages > 1 ? (currentPage + c) / (main.pages - 1) : 0, quote: root ? passage(doc.body, { start, end: start + 90 }) : '',
+      chapter: (chapterOfText(range) || chapterAt(currentIndex, currentPage + c))?.label || '', created: Date.now(), strokes: [],
+    };
+    place ??= placeInk(main, item);
+    if (!place) return;
+  }
+  const units = points.map((v, i) => (i % 3 === 2 ? v : Math.round((i % 3 ? v - place.y : v + scrolled - place.x) / place.unit)));
+  const made = { tool, color, width: Math.round(width / place.unit), points: units };
+  if (added) { ink.list.push(item); ink.list.sort(byPlace); }
+  item.strokes.push(made);
+  item.changed = Date.now();
+  ink.undo.push({ item, added: made });
+  paintInk(main, item);
+  inkChanged(item);
+}
+
+/* --- Rubbing out, and undoing --- */
+
+// Whole strokes go, as the eraser touches them.
+function eraseAlong() {
+  const { points } = stroke, n = points.length, size = eraserSize(), circle = stroke.live.firstElementChild;
+  const [x1, y1] = [points[n - 3], points[n - 2]], [x0, y0] = n > 3 ? [points[n - 6], points[n - 5]] : [x1, y1];
+  circle.setAttribute('cx', x1);
+  circle.setAttribute('cy', y1);
+  const scrolled = main.doc.scrollingElement.scrollLeft;
+  for (const item of ink.list.filter(it => it.path === currentPath)) {
+    const box = main.ink?.get(item.id)?.getBoundingClientRect();
+    if (!box || Math.max(x0, x1) + size < box.left || Math.min(x0, x1) - size > box.right || Math.max(y0, y1) + size < box.top || Math.min(y0, y1) - size > box.bottom) continue;
+    const place = item.parts[0].n ? placeOnPage(main.doc, item.parts[0].n) : placeInk(main, item);
+    if (!place) continue;
+    const ux = v => (v + scrolled - place.x) / place.unit, uy = v => (v - place.y) / place.unit;
+    const a = [ux(x0), uy(y0)], b = [ux(x1), uy(y1)], reach = size / place.unit;
+    const hit = item.strokes.filter(s => touches(s, a, b, reach));
+    if (!hit.length) continue;
+    for (const s of hit) stroke.removed.push({ item, stroke: s, at: item.strokes.indexOf(s) });
+    const kept = item.strokes.filter(s => !hit.includes(s));
+    // What's left keeps its place: with a stroke gone, there's less of it to fit on the page.
+    item.strokes = kept;
+    paintInk(main, item);
+  }
+}
+
+// How far apart two lines are, each from one point to another.
+function apart([ax, ay], [bx, by], [cx, cy], [dx, dy]) {
+  const side = (px, py, qx, qy, rx, ry) => Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
+  if (side(ax, ay, bx, by, cx, cy) * side(ax, ay, bx, by, dx, dy) < 0 && side(cx, cy, dx, dy, ax, ay) * side(cx, cy, dx, dy, bx, by) < 0) return 0; // they cross
+  const toLine = (px, py, qx, qy, rx, ry) => {
+    const l = (rx - qx) ** 2 + (ry - qy) ** 2, t = l ? between(0, ((px - qx) * (rx - qx) + (py - qy) * (ry - qy)) / l, 1) : 0;
+    return Math.hypot(px - qx - t * (rx - qx), py - qy - t * (ry - qy));
+  };
+  return Math.min(toLine(ax, ay, cx, cy, dx, dy), toLine(bx, by, cx, cy, dx, dy), toLine(cx, cy, ax, ay, bx, by), toLine(dx, dy, ax, ay, bx, by));
+}
+
+function touches(s, a, b, reach) {
+  const { points } = s, near = reach + s.width / 2;
+  for (let i = 0; i < points.length; i += 3) {
+    const p = [points[i], points[i + 1]], q = i + 3 < points.length ? [points[i + 3], points[i + 4]] : p;
+    if (apart(p, q, a, b) < near) return true;
+  }
+  return false;
+}
+
+function finishErasing({ removed }) {
+  if (!removed.length) return;
+  forgetEmpty();
+  ink.undo.push({ removed });
+  inkChanged(...new Set(removed.map(r => r.item)));
+}
+
+const forgetEmpty = () => { ink.list = ink.list.filter(item => item.strokes.length); };
+
+function undoInk() {
+  const last = ink.undo.pop();
+  if (!last) return;
+  const items = new Set();
+  if (last.added) {
+    last.item.strokes = last.item.strokes.filter(s => s !== last.added);
+    items.add(last.item);
+  } else {
+    for (const { item, stroke: s, at } of [...last.removed].reverse()) {
+      item.strokes = [...item.strokes.slice(0, at), s, ...item.strokes.slice(at)];
+      items.add(item);
+    }
+  }
+  for (const item of items) {
+    if (item.strokes.length && !ink.list.includes(item)) ink.list.push(item);
+    paintInk(main, item);
+  }
+  forgetEmpty();
+  ink.list.sort(byPlace);
+  inkChanged(...items);
+}
+
+// Deleted from the list of notes. It can be undone with the pen's tools.
+function removeInk(item) {
+  const removed = item.strokes.map((s, at) => ({ item, stroke: s, at: 0 }));
+  item.strokes = [];
+  finishErasing({ removed: removed.reverse() });
+  paintInk(main, item);
+}
+
+// A piece of writing as a picture, for the list. When it's all over a page, just its beginning,
+// so it's large enough to tell what it is.
+function inkPicture(item) {
+  const shown = [];
+  for (const stroke of item.strokes) {
+    const b = boundsOf([...shown, stroke]);
+    if (shown.length && (b.x1 - b.x0 > 26 * INK_EM || b.y1 - b.y0 > 8 * INK_EM)) break;
+    shown.push(stroke);
+  }
+  const { x0, y0, x1, y1 } = boundsOf(shown), scale = 14 / INK_EM; // as if its text were 14 pixels
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('class', 'place-ink');
+  svg.setAttribute('viewBox', `${x0} ${y0} ${x1 - x0} ${y1 - y0}`);
+  svg.setAttribute('width', Math.round((x1 - x0) * scale));
+  svg.setAttribute('height', Math.round((y1 - y0) * scale));
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = item.strokes.map(strokeMarkup).join('');
+  return svg;
+}
+
+/* --- The tools --- */
+
+function setPen(open) {
+  penOpen = open;
+  els.penStyle.classList.remove('open');
+  els.penBar.hidden = !open;
+  els.penBtn.setAttribute('aria-pressed', open);
+  if (open && pen.tool === 'eraser') pen.tool = 'pen';
+  if (!open) { saveInk(); copyInk(); }
+  updatePen();
+}
+
+function updatePen() {
+  const { tool } = pen, style = pen[tool];
+  els.penBar.classList.toggle('erasing', tool === 'eraser');
+  for (const button of els.penTools) button.setAttribute('aria-pressed', button.dataset.tool === tool);
+  if (style) {
+    if (els.penColors.dataset.colorsOf !== tool) {
+      els.penColors.dataset.colorsOf = tool;
+      els.penColors.replaceChildren(...PEN_COLORS[tool].map(color => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'radio');
+        button.setAttribute('aria-label', color === 'ink' ? 'Black' : color[0].toUpperCase() + color.slice(1));
+        button.dataset.color = color;
+        if (tool === 'pen') button.dataset.pen = color; else button.style.setProperty('--pen', 'var(--mark)');
+        button.append(document.createElement('i'));
+        button.addEventListener('click', () => { pen[pen.tool].color = color; savePen(); updatePen(); });
+        return button;
+      }));
+    }
+    for (const button of els.penColors.children) button.setAttribute('aria-checked', button.dataset.color === style.color);
+    for (const button of els.penSizes) button.setAttribute('aria-checked', Number(button.dataset.size) === style.size);
+    els.penNow.dataset.pen = tool === 'pen' ? style.color : '';
+    if (tool === 'marker') { els.penNow.dataset.color = style.color; els.penNow.style.setProperty('--pen', 'var(--mark)'); }
+    else { delete els.penNow.dataset.color; els.penNow.style.removeProperty('--pen'); }
+    els.penNow.style.setProperty('--dot', `${[.7, .95, 1.25][style.size]}rem`);
+  }
+  els.penUndo.disabled = !ink.undo.length;
+  els.penFinger.setAttribute('aria-pressed', pen.finger ?? !pen.seen);
+  main.doc?.documentElement?.classList.toggle('reader-writing', fingerWrites());
+}
+
+function chooseTool(tool) {
+  if (tool === pen.tool && tool !== 'eraser') { els.penStyle.classList.toggle('open'); els.penNow.setAttribute('aria-expanded', els.penStyle.classList.contains('open')); return; }
+  els.penStyle.classList.remove('open');
+  pen.tool = tool;
+  if (tool !== 'eraser') savePen();
+  updatePen();
+}
+
+const byFinger = matchMedia('(pointer: coarse)').matches; // or else with the mouse
+if (!byFinger) {
+  els.penFinger.title = 'Write with the mouse';
+  els.penFinger.setAttribute('aria-label', els.penFinger.title);
+}
+
+// The button at the top. Without a pen, it's for writing with a finger or the mouse.
+function pressPen() {
+  setToc(false);
+  hideDefinition(true);
+  setPen(!penOpen);
+  if (penOpen && fingerWrites() && byFinger) {
+    toast(canZoom() ? 'Write with a finger. Two fingers turn the page, or zoom.' : 'Write with a finger. Swipe with two fingers to turn the page.');
+  }
 }
 
 /* ---------- Searching in the book ---------- */
@@ -3306,7 +4400,7 @@ let lookupSeq = 0, selectingWithMouse = false, selectionTimer = 0, definedText =
 
 function onPointer(e) {
   if (e.type === 'pointerdown') cardOpenAtPress = !els.define.hidden; // that tap only closes the card
-  if (e.pointerType !== 'mouse') return;
+  if (e.pointerType !== 'mouse' || stroke) return;
   selectingWithMouse = e.type === 'pointerdown';
   if (!selectingWithMouse) checkSelection();
 }
@@ -3411,8 +4505,8 @@ function note(message) {
 // never covers the word; across from it. `rect` is the selection's, inside the page frame.
 function placeDefinition(rect) {
   const card = els.define, area = card.offsetParent.getBoundingClientRect(), page = frame.getBoundingClientRect();
-  const x = page.left - area.left + rect.left + rect.width / 2;
-  const y = page.top - area.top + rect.top + rect.height / 2;
+  const x = page.left - area.left + (rect.left + rect.width / 2) * zoom.scale;
+  const y = page.top - area.top + (rect.top + rect.height / 2) * zoom.scale;
   card.classList.toggle('bottom', y < area.height / 2);
   card.classList.toggle('top', y >= area.height / 2);
   const left = x - card.offsetWidth / 2;
@@ -4158,6 +5252,7 @@ function sayWord(unit, i) {
   if (!rect || say.auto || unit.doc !== main.doc) return;
   const page = Math.floor((rect.left + rect.width / 2 + unit.doc.scrollingElement.scrollLeft) / (layout.width / layout.columns));
   if (page < currentPage || page >= currentPage + layout.columns) autoTurn(() => render(currentPath, { page, pages: main.pages }));
+  else zoomToShow(rect);
 }
 
 async function autoTurn(task) {
@@ -5855,6 +6950,7 @@ const plural = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? 
 async function makeBackup(progress) {
   if (book) savePosition();
   saveNote();
+  saveInk();
   countTime();
   const [entries, covers, markKeys, markLists, ink, saved] = await Promise.all([
     library.list(), library.covers(), store(['marks'], 'readonly', s => s.getAllKeys()), store(['marks'], 'readonly', s => s.getAll()),
@@ -5999,7 +7095,8 @@ async function restoreBackup({ data, file }, progress) {
     await store(['marks'], 'readwrite', s => { s.put({ title, authors, ...mine, items: [...(mine?.items || []), ...more] }, key); });
   }
   const written = new Set(await store(['ink'], 'readonly', s => s.getAllKeys()));
-  const ink = listOf(data.ink).filter(page => page.id && typeof page.book === 'string' && Array.isArray(page.strokes) && Array.isArray(page.parts) && !written.has(page.id));
+  const ink = listOf(data.ink).filter(page => typeof page.id === 'string' && typeof page.book === 'string' && typeof page.path === 'string' && Array.isArray(page.parts) && page.parts[0] && !written.has(page.id))
+    .map(page => ({ ...page, type: 'ink', x: Number(page.x) || 0, strokes: listOf(page.strokes).filter(isStroke) })).filter(page => page.strokes.length);
   if (ink.length) await store(['ink'], 'readwrite', s => { for (const page of ink) s.put(page); });
   done.notes += ink.length;
   const newWords = listOf(data.words).filter(word => typeof word.id === 'string' && typeof word.word === 'string' && !((words.get(word.id)?.reviews ?? -1) >= (word.reviews || 0)));
@@ -6434,6 +7531,7 @@ async function openFound(item) {
 function showLibrary() {
   countTime();
   closePlayer();
+  setPen(false);
   if (!held) holdNow(); // the page has only just been turned to
   savePosition();
   hideDefinition(true);
@@ -6585,6 +7683,23 @@ els.defineClose.addEventListener('click', () => { hideDefinition(true); frame.co
 els.scrim.addEventListener('click', () => setToc(false));
 els.prev.addEventListener('click', () => goChapter(-1));
 els.next.addEventListener('click', () => goChapter(1));
+els.penBtn.addEventListener('click', pressPen);
+els.penClose.addEventListener('click', () => { setPen(false); frame.contentWindow?.focus(); });
+els.penUndo.addEventListener('click', undoInk);
+els.penNow.addEventListener('click', () => chooseTool(pen.tool));
+for (const button of els.penTools) button.addEventListener('click', () => chooseTool(button.dataset.tool));
+for (const button of els.penSizes) button.addEventListener('click', () => { pen[pen.tool].size = Number(button.dataset.size); savePen(); updatePen(); });
+els.penFinger.addEventListener('click', () => {
+  pen.finger = !(pen.finger ?? !pen.seen);
+  savePen();
+  updatePen();
+  toast(!byFinger ? (pen.finger ? 'The mouse writes.' : 'Only the pen writes.') : pen.finger ? 'A finger writes. Swipe with two fingers to turn the page.' : 'Only the pen writes. A finger turns the page.');
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveInk(); });
+window.addEventListener('pagehide', saveInk);
+els.zoomChip.addEventListener('click', () => { setZoom(1, undefined, undefined, { smooth: true }); frame.contentWindow?.focus(); });
+els.zoomOut.addEventListener('click', () => stepZoom(-1));
+els.zoomIn.addEventListener('click', () => stepZoom(1));
 els.smaller.addEventListener('click', () => { settings.size = Math.max(MIN_SIZE, settings.size - 10); applySettings(); });
 els.larger.addEventListener('click', () => { settings.size = Math.min(MAX_SIZE, settings.size + 10); applySettings(); });
 for (const input of els.settingInputs) {
