@@ -301,6 +301,7 @@
   .welcome:not(.has-books) :is(.home-head, .home-nav, .home-tools, .shelves) { display: none; }
   .welcome.has-books :is(.title-page, .first-steps) { display: none; }
   .welcome:not([data-tab="library"]) :is(.home-tools, .shelves, .scan-status, .scan-ask, #scan-btn) { display: none; }
+  .welcome:not(.has-books) #backup-btn { display: none; } /* there's a button for it above */
   .first-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
   .home-nav { display: flex; gap: 1.5rem; overflow-x: auto; border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); scrollbar-width: none; }
   .home-nav button { flex: none; margin-bottom: -1px; padding: .35rem 0 .55rem; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: .95rem; }
@@ -309,8 +310,17 @@
   .home-nav button:focus-visible { outline-offset: -2px; }
   @media (max-width: 480px) { .home-nav { justify-content: space-between; gap: .9rem; } .home-nav button { font-size: .88rem; } }
   .home-panel { min-width: 0; padding-bottom: 1.5rem; }
-  .home-foot { margin: 0; font-size: .82rem; }
-  .home-foot a { display: inline-block; padding: .6rem 0; color: var(--muted); }
+  .home-foot { display: flex; flex-wrap: wrap; gap: 0 1.4rem; margin: 0; font-size: .82rem; }
+  .home-foot :is(a, button) { padding: .6rem 0; border: 0; background: none; color: var(--muted); font-size: inherit; text-decoration: underline; text-underline-offset: .15em; }
+  .home-foot :is(a, button):hover { color: var(--ink); }
+  .backup { padding-bottom: 1rem; }
+  .backup p { margin: .3rem 1rem 0; font-size: .9rem; line-height: 1.5; }
+  .backup p:empty { display: none; }
+  .backup .backup-status { color: var(--muted); font-size: .84rem; }
+  .backup .backup-status.bad { color: var(--danger); }
+  .backup .backup-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+  .backup-progress { height: 3px; margin: .9rem 1rem .5rem; border-radius: 2px; background: var(--rule); overflow: hidden; }
+  .backup-progress div { height: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .15s; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .empty-note { max-width: 32rem; padding: 1.5rem 0; }
   .empty-note h2 { margin: 0 0 .4rem; font: 400 1.35rem/1.25 var(--serif); }
@@ -598,7 +608,7 @@
       </div>
       <p class="imprint" id="imprint">It opens right here in your browser.<br>Nothing is uploaded.</p>
     </div>
-    <div class="first-steps"><button class="pill scan-btn scan-first" id="scan-first" type="button" hidden>Scan for books</button><button class="pill" id="free-first" type="button">Find free books</button></div>
+    <div class="first-steps"><button class="pill scan-btn scan-first" id="scan-first" type="button" hidden>Scan for books</button><button class="pill" id="free-first" type="button">Find free books</button><button class="pill" id="restore-first" type="button">Restore a backup</button></div>
     <p class="scan-status" id="scan-status" role="status"></p>
     <section class="scan-ask" id="scan-ask" aria-labelledby="scan-ask-title" hidden>
       <h2 id="scan-ask-title">Find the books on this device</h2>
@@ -624,7 +634,7 @@
     <section class="home-panel" id="words-panel" aria-label="My words" hidden></section>
     <section class="home-panel" id="free-panel" aria-label="Free books" hidden></section>
     <section class="home-panel" id="stats-panel" aria-label="Reading stats" hidden></section>
-    <p class="home-foot"><a href="https://rakgowda.github.io/book-reader/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+    <p class="home-foot"><button id="backup-btn" type="button">Backup and restore</button><a href="https://rakgowda.github.io/book-reader/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
   </div>
 </section>
 
@@ -786,6 +796,14 @@
   </fieldset>
 </div>
 
+<div class="voices languages backup" id="backup" popover aria-labelledby="backup-title">
+  <h2 id="backup-title">Backup and restore</h2>
+  <p id="backup-text"></p>
+  <div class="backup-progress" id="backup-progress" hidden><div></div></div>
+  <p class="backup-status" id="backup-status" role="status"></p>
+  <p class="backup-actions"><button class="pill solid" id="backup-main" type="button"></button><button class="pill" id="backup-other" type="button"></button></p>
+</div>
+
 <div class="voices languages" id="languages" popover aria-labelledby="languages-title">
   <h2 id="languages-title">Translate into</h2>
   <p class="voices-note" id="languages-note"></p>
@@ -812,6 +830,7 @@
 <div class="drop-overlay" id="drop-overlay" hidden><span>Drop to open this book</span></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file-input" accept=".epub,application/epub+zip,.pdf,application/pdf" hidden>
+<input type="file" id="backup-input" accept=".zip,application/zip,application/x-zip-compressed" hidden>
 
 <script>
 'use strict';
@@ -1773,13 +1792,16 @@ let held = null, holdTimer = 0; // { path, at }
 function holdPlace() {
   held = null;
   clearTimeout(holdTimer);
-  holdTimer = setTimeout(() => {
-    if (!book || !currentPath || els.reader.hidden || book instanceof PdfBook) return;
-    const at = firstOnScreen();
-    if (!at.text) return;
-    held = { path: currentPath, at };
-    savePosition();
-  }, 400);
+  holdTimer = setTimeout(holdNow, 400);
+}
+
+function holdNow() {
+  clearTimeout(holdTimer);
+  if (!book || !currentPath || els.reader.hidden || book instanceof PdfBook) return;
+  const at = firstOnScreen();
+  if (!at.text) return;
+  held = { path: currentPath, at };
+  savePosition();
 }
 
 /* =====================================================================
@@ -1817,6 +1839,8 @@ const els = {
   translation: $('define-translation'), translationLang: $('translation-lang'), translationText: $('translation-text'),
   languages: $('languages'), languagesNote: $('languages-note'), languagesSearch: $('languages-search'), languageList: $('language-list'),
   dropOverlay: $('drop-overlay'), toast: $('toast'),
+  backup: $('backup'), backupText: $('backup-text'), backupStatus: $('backup-status'), backupProgress: $('backup-progress'),
+  backupMain: $('backup-main'), backupOther: $('backup-other'), backupInput: $('backup-input'),
 };
 const frame = $('page');
 const main = new View(frame);
@@ -1835,6 +1859,10 @@ let tocOpen = false;
 // and sharing, which Android's web view doesn't have.
 const androidApp = window.Capacitor?.isNativePlatform?.() && window.Capacitor.getPlatform() === 'android' && window.Capacitor.isPluginAvailable?.('Reader')
   ? (method, options = {}) => window.Capacitor.nativePromise('Reader', method, options) : null;
+
+// What both phone apps do: take the books opened from other apps.
+const nativeApp = androidApp || (window.Capacitor?.isNativePlatform?.() && window.Capacitor.isPluginAvailable?.('BookFiles')
+  ? (method, options = {}) => window.Capacitor.nativePromise('BookFiles', method, options) : null);
 
 const animated = () => !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -1861,6 +1889,10 @@ function setWelcome(state, name) {
 // file can be read again (see readSource). Resolves to the book, once it's open.
 async function openFile(file, kept = null, source = null) {
   if (!file || busy) return null;
+  if (/\.zip$/i.test(file.name)) { // your library's backup, perhaps
+    const backup = await readBackup(file).catch(() => null);
+    if (backup) { offerRestore(backup); return null; }
+  }
   busy = true;
   const name = kept?.title || file.name;
   const quiet = !!book || els.welcome.classList.contains('has-books'); // the title page isn't showing
@@ -2215,7 +2247,7 @@ function updateChrome() {
 
 function savePosition() {
   if (!book || !currentPath) return;
-  const position = { path: currentPath, page: currentPage, pages: main.pages, fraction: pageFraction(), at: held?.path === currentPath ? held.at : null, progress: bookProgress() };
+  const position = { path: currentPath, page: currentPage, pages: main.pages, fraction: pageFraction(), at: held?.path === currentPath ? held.at : null, progress: bookProgress(), when: Date.now() };
   try { localStorage.setItem(book.storageKey, JSON.stringify(position)); } catch {}
 }
 
@@ -2486,7 +2518,7 @@ async function paginate() {
 // settle on the screenful it moved to.
 function onFrameScroll() {
   const se = frame.contentDocument?.scrollingElement;
-  if (!se || !currentPath) return;
+  if (!se || !currentPath || els.reader.hidden) return; // put away, the page scrolls back to its start
   if (se.scrollTop) se.scrollTop = 0;
   if (Math.abs(se.scrollLeft - currentPage / layout.columns * layout.width) < 2) return;
   currentPage = snap(Math.round(se.scrollLeft / layout.width) * layout.columns, main.pages);
@@ -5178,24 +5210,27 @@ function onDrop(e) {
 // The library has the books you've opened ("Reading now"), the free books you've downloaded, and
 // the books a scan found, on shelves by folder. It's kept in this browser's IndexedDB:
 //   books   the books you've opened: title, authors, when, and where to read the file again
-//   files   the file itself, for a book you chose to open (the last 20)
+//   files   the file itself, for a book you chose to open (the last 60)
 //   found   the books the last scan found
 //   covers  a small picture of each book's cover, with its title and authors
 //   marks   each book's highlights, notes and bookmarks
 //   words   the words you've saved
-const KEEP_BOOKS = 20;
+//   ink     what you've written on the pages with a pen
+const KEEP_BOOKS = 60;
 const KEEP_FILE_BYTES = 200 * 1024 * 1024; // bigger files you choose aren't kept: open them again
 const COVER_FILE_BYTES = 80 * 1024 * 1024; // bigger books get a drawn cover
 
 const store = (() => {
   let opening = null;
   const open = () => opening ??= new Promise((resolve, reject) => {
-    const req = indexedDB.open('book-reader', 5);
+    const req = indexedDB.open('book-reader', 6);
     req.onupgradeneeded = () => {
       const db = req.result;
-      for (const [name, options] of [['books', { keyPath: 'key' }], ['files'], ['found', { keyPath: 'id' }], ['covers'], ['voices'], ['translations'], ['marks'], ['words', { keyPath: 'id' }]]) {
+      for (const [name, options] of [['books', { keyPath: 'key' }], ['files'], ['found', { keyPath: 'id' }], ['covers'], ['voices'], ['translations'], ['marks'], ['words', { keyPath: 'id' }], ['ink', { keyPath: 'id' }]]) {
         if (!db.objectStoreNames.contains(name)) db.createObjectStore(name, options);
       }
+      const ink = req.transaction.objectStore('ink');
+      if (!ink.indexNames.contains('book')) ink.createIndex('book', 'book');
     };
     req.onsuccess = () => { req.result.onversionchange = () => req.result.close(); resolve(req.result); };
     req.onerror = () => { opening = null; reject(req.error); };
@@ -5707,6 +5742,426 @@ async function makeCovers() {
   makingCovers = false;
 }
 
+/* ---------- Backup and restore ---------- */
+
+// A backup is one zip file: backup.json, with the list of your books, your highlights, notes,
+// handwriting, words, places and reading time, and beside it the books' own files and covers.
+// Restoring one adds to what's here and removes nothing, so it also moves a library to another
+// phone or computer, or brings two together.
+const BACKUP_JSON = 'backup.json';
+const BACKUP_KEPT = ['reader:speech', 'reader:translate', 'reader:mark-color', 'reader:where', 'reader:pen']; // choices kept as they are
+const ZIP_LIMIT = 0xffffffff; // where a zip file's 32-bit numbers run out
+
+const crcTable = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c;
+  }
+  return table;
+})();
+
+async function crcOf(blob, onRead) {
+  let crc = -1;
+  const reader = blob.stream().getReader();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return (crc ^ -1) >>> 0;
+    for (let i = 0; i < value.length; i++) crc = crcTable[(crc ^ value[i]) & 255] ^ (crc >>> 8);
+    onRead?.(value.length);
+  }
+}
+
+// Little-endian numbers, as [value, bytes].
+function packed(...fields) {
+  const bytes = new DataView(new ArrayBuffer(fields.reduce((n, [, size]) => n + size, 0)));
+  let at = 0;
+  for (const [value, size] of fields) {
+    if (size === 2) bytes.setUint16(at, value, true);
+    else if (size === 4) bytes.setUint32(at, value, true);
+    else bytes.setBigUint64(at, BigInt(value), true);
+    at += size;
+  }
+  return bytes;
+}
+
+// A zip of [{ name, blob, squeeze }]. The files go in as they are (books and pictures are already
+// compressed), so none of them needs to be in memory; `squeeze` compresses the text.
+async function makeZip(files, onRead) {
+  const parts = [], central = [], now = new Date();
+  const time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1;
+  const date = Math.max(0, now.getFullYear() - 1980) << 9 | (now.getMonth() + 1) << 5 | now.getDate();
+  let at = 0;
+  const add = (...pieces) => { for (const piece of pieces) { parts.push(piece); at += piece.size ?? piece.byteLength; } };
+  for (const { name, blob, squeeze } of files) {
+    const crc = await crcOf(blob, onRead);
+    const data = squeeze ? await new Response(blob.stream().pipeThrough(new CompressionStream('deflate-raw'))).blob() : blob;
+    const title = new TextEncoder().encode(name);
+    const common = [[20, 2], [0x800, 2], [squeeze ? 8 : 0, 2], [time, 2], [date, 2], [crc, 4], [data.size, 4], [blob.size, 4], [title.length, 2]];
+    const far = at >= ZIP_LIMIT;
+    central.push(packed([0x02014b50, 4], [far ? 45 : 20, 2], ...common, [far ? 12 : 0, 2], [0, 2], [0, 2], [0, 2], [0, 4], [far ? ZIP_LIMIT : at, 4]), title);
+    if (far) central.push(packed([1, 2], [8, 2], [at, 8]));
+    add(packed([0x04034b50, 4], ...common, [0, 2]), title, data);
+  }
+  const start = at;
+  add(...central);
+  const size = at - start;
+  if (at >= ZIP_LIMIT) {
+    add(packed([0x06064b50, 4], [44, 8], [45, 2], [45, 2], [0, 4], [0, 4], [files.length, 8], [files.length, 8], [size, 8], [start, 8]));
+    add(packed([0x07064b50, 4], [0, 4], [start + size, 8], [1, 4]));
+  }
+  const count = Math.min(files.length, 0xffff);
+  add(packed([0x06054b50, 4], [0, 2], [0, 2], [count, 2], [count, 2], [size, 4], [Math.min(start, ZIP_LIMIT), 4], [0, 2]));
+  return new Blob(parts, { type: 'application/zip' });
+}
+
+// The files in a zip, without reading it all: Map(name -> a function giving the file as a blob).
+async function listZip(file) {
+  const read = async (from, to) => new DataView(await file.slice(from, to).arrayBuffer());
+  const tailAt = Math.max(0, file.size - 0x10100), tail = await read(tailAt, file.size);
+  let end = tail.byteLength - 22;
+  while (end >= 0 && tail.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new ReaderError('it isn’t a backup.');
+  let size = tail.getUint32(end + 12, true), start = tail.getUint32(end + 16, true);
+  if (start === ZIP_LIMIT && end >= 20 && tail.getUint32(end - 20, true) === 0x07064b50) {
+    const at = Number(tail.getBigUint64(end - 12, true)), big = await read(at, at + 56);
+    size = Number(big.getBigUint64(40, true));
+    start = Number(big.getBigUint64(48, true));
+  }
+  const list = await read(start, start + size), files = new Map();
+  for (let p = 0; p + 46 <= list.byteLength && list.getUint32(p, true) === 0x02014b50;) {
+    const method = list.getUint16(p + 10, true), length = list.getUint32(p + 20, true);
+    const nameLength = list.getUint16(p + 28, true), extra = list.getUint16(p + 30, true);
+    const name = new TextDecoder().decode(new Uint8Array(list.buffer, p + 46, nameLength));
+    let at = list.getUint32(p + 42, true);
+    if (at === ZIP_LIMIT && extra >= 12) at = Number(list.getBigUint64(p + 46 + nameLength + 4, true));
+    files.set(name, async type => {
+      const head = await read(at, at + 30), from = at + 30 + head.getUint16(26, true) + head.getUint16(28, true);
+      const data = file.slice(from, from + length, type);
+      if (method === 0) return data;
+      if (method !== 8) throw new ReaderError('it’s compressed in a way this reader doesn’t know.');
+      return new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw')), { headers: { 'content-type': type || '' } }).blob();
+    });
+    p += 46 + nameLength + extra + list.getUint16(p + 32, true);
+  }
+  return files;
+}
+
+const spellSize = bytes => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(bytes >= 104857600 ? 0 : 1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+const plural = (n, one, many = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+// Everything in the library, as a zip. Books whose file can't be read any more are listed without it.
+async function makeBackup(progress) {
+  if (book) savePosition();
+  saveNote();
+  countTime();
+  const [entries, covers, markKeys, markLists, ink, saved] = await Promise.all([
+    library.list(), library.covers(), store(['marks'], 'readonly', s => s.getAllKeys()), store(['marks'], 'readonly', s => s.getAll()),
+    store(['ink'], 'readonly', s => s.getAll()), store(['words'], 'readonly', s => s.getAll()),
+  ]);
+  const files = [], missing = [], books = [];
+  for (const [i, entry] of entries.entries()) {
+    progress(0.25 * i / entries.length, `Collecting ${i + 1} of ${entries.length}: ${entry.title}`);
+    const { source, ...item } = entry;
+    let file = null;
+    try {
+      file = source ? await readSource(source, entry.title, { ask: true }) : await library.file(entry.key);
+      if (file?.size > KEEP_FILE_BYTES) file = null;
+    } catch (err) { console.warn('Could not back up the file of', entry.title, err); }
+    const name = `${String(i + 1).padStart(3, '0')} ${entry.title.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim().slice(0, 80)}`;
+    if (file) {
+      item.file = `books/${name}.${entry.format === 'pdf' ? 'pdf' : 'epub'}`;
+      files.push({ name: item.file, blob: file });
+    } else missing.push(entry.title);
+    const cover = covers.get('book:' + entry.key);
+    if (cover?.cover) {
+      item.cover = `covers/${name}.jpg`;
+      files.push({ name: item.cover, blob: cover.cover });
+    }
+    books.push(item);
+  }
+  const positions = {}, kept = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const name = localStorage.key(i);
+    if (name.startsWith('reader:position:')) positions[name.slice(16)] = positionOf(name.slice(16));
+  }
+  for (const name of BACKUP_KEPT) if (localStorage.getItem(name) != null) kept[name] = localStorage.getItem(name);
+  const data = {
+    app: 'Book Reader', backup: 1, made: new Date().toISOString(), books, positions, stats, settings, kept, words: saved, ink,
+    marks: markKeys.map((key, i) => ({ key, ...markLists[i] })),
+  };
+  files.unshift({ name: BACKUP_JSON, blob: new Blob([JSON.stringify(data)], { type: 'application/json' }), squeeze: true });
+  const total = files.reduce((n, f) => n + f.blob.size, 0);
+  let read = 0;
+  const zip = await makeZip(files, n => { read += n; progress(0.25 + 0.35 * read / total, 'Packing your library…'); });
+  return { zip, books: books.length, missing };
+}
+
+const backupName = () => `Book Reader backup ${dayKey()}.zip`;
+
+// Puts the file where you choose. In the Android app, that's asked first and the file written there
+// piece by piece; an iPhone shares it; elsewhere it's a download. Resolves to false if you don't.
+async function saveBackup(progress) {
+  if (androidApp) {
+    const place = await androidApp('saveFile', { name: backupName(), type: 'application/zip' });
+    if (place.cancelled) return false;
+    try {
+      const made = await makeBackup(progress);
+      const STEP = 1 << 20;
+      for (let at = 0; at < made.zip.size; at += STEP) {
+        progress(0.6 + 0.4 * at / made.zip.size, `Saving ${spellSize(made.zip.size)}…`);
+        const url = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(reader.error);
+          reader.readAsDataURL(made.zip.slice(at, at + STEP));
+        });
+        await androidApp('writeFile', { data: url.slice(url.indexOf(',') + 1) });
+      }
+      await androidApp('closeFile', { keep: true });
+      return made;
+    } catch (err) {
+      await androidApp('closeFile', { keep: false }).catch(() => {}); // half a backup is no use
+      throw err;
+    }
+  }
+  const made = await makeBackup(progress);
+  if (window.Capacitor?.getPlatform?.() === 'ios') { // sharing needs a press of its own, once the file is there
+    await new Promise((resolve, reject) => {
+      showBackup({ text: `Your backup is ready: ${spellSize(made.zip.size)}. Save it to Files, or send it to your other device.`, main: ['Save the backup', async () => {
+        try { await navigator.share({ files: [new File([made.zip], backupName(), { type: 'application/zip' })] }); resolve(); } catch (err) { if (err.name !== 'AbortError') reject(err); }
+      }], other: ['Cancel', () => { made.cancelled = true; resolve(); }] });
+    });
+    return made.cancelled ? false : made;
+  }
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(made.zip), download: backupName() });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10 * 60000);
+  return made;
+}
+
+/* --- Restoring --- */
+
+async function readBackup(file) {
+  const files = await listZip(file);
+  // Unpacked and zipped again, its files may be in a folder.
+  const json = [...files.keys()].filter(name => name === BACKUP_JSON || (name.endsWith('/' + BACKUP_JSON) && !name.startsWith('__MACOSX'))).sort((a, b) => a.length - b.length)[0];
+  if (!json) throw new ReaderError('it isn’t a Book Reader backup.');
+  let data;
+  try { data = JSON.parse(await (await files.get(json)()).text()); } catch { throw new ReaderError('the backup is damaged.'); }
+  if (!data?.backup || !Array.isArray(data.books)) throw new ReaderError('it isn’t a Book Reader backup.');
+  if (data.backup > 1) throw new ReaderError('it was made by a newer version of Book Reader. Update this one first.');
+  const folder = json.slice(0, -BACKUP_JSON.length);
+  return { data, file: (name, type) => files.get(folder + name)?.(type) };
+}
+
+const listOf = value => (Array.isArray(value) ? value.filter(item => item && typeof item === 'object') : []);
+
+async function restoreBackup({ data, file }, progress) {
+  const have = new Map((await library.list()).map(entry => [entry.key, entry]));
+  const keptFiles = new Set(await store(['files'], 'readonly', s => s.getAllKeys()));
+  const first = !have.size && !words.size; // nothing here yet: your settings come too
+  const books = listOf(data.books).filter(item => typeof item.key === 'string' && typeof item.title === 'string');
+  const done = { books: 0, without: [], full: false };
+
+  for (const [i, item] of books.entries()) {
+    progress(i / books.length, `Restoring ${i + 1} of ${books.length}: ${item.title}`);
+    const mine = have.get(item.key), format = item.format === 'pdf' ? 'pdf' : 'epub';
+    const opened = Number(item.opened) || 0;
+    if (mine && (mine.source || keptFiles.has(item.key))) {
+      if (opened > mine.opened) await store(['books'], 'readwrite', s => { s.put({ ...mine, opened }); });
+    } else {
+      const blob = item.file ? await file(item.file, typeOfName('.' + format)) : null;
+      if (!blob) { done.without.push(item.title); continue; }
+      const entry = { key: item.key, title: item.title, authors: Array.isArray(item.authors) ? item.authors.map(String) : [], format, opened, ...(item.free && { free: item.free }) };
+      try {
+        await store(['books', 'files'], 'readwrite', (b, f) => { b.put(entry); f.put(new File([blob], `${item.title}.${format}`, { type: blob.type }), item.key); });
+      } catch (err) {
+        if (err?.name !== 'QuotaExceededError') throw err;
+        done.full = true; // the rest needs little room: keep going with that
+        break;
+      }
+      done.books++;
+    }
+    const cover = item.cover && !(await library.cover('book:' + item.key))?.cover ? await file(item.cover, 'image/jpeg') : null;
+    if (cover) await library.setCover('book:' + item.key, { title: item.title, authors: item.authors, key: item.key, cover }).catch(() => {});
+  }
+  progress(1, 'Restoring your notes…');
+
+  // Highlights, notes and bookmarks, and handwriting: those that aren't here already.
+  done.notes = 0;
+  for (const { key, title, authors, items } of listOf(data.marks)) {
+    const mine = await store(['marks'], 'readonly', s => s.get(key)), ids = new Set(mine?.items.map(mark => mark.id));
+    const more = listOf(items).filter(mark => !ids.has(mark.id) && typeof mark.path === 'string' && Array.isArray(mark.parts) && mark.parts[0]);
+    if (!more.length) continue;
+    done.notes += more.length;
+    await store(['marks'], 'readwrite', s => { s.put({ title, authors, ...mine, items: [...(mine?.items || []), ...more] }, key); });
+  }
+  const written = new Set(await store(['ink'], 'readonly', s => s.getAllKeys()));
+  const ink = listOf(data.ink).filter(page => page.id && typeof page.book === 'string' && Array.isArray(page.strokes) && Array.isArray(page.parts) && !written.has(page.id));
+  if (ink.length) await store(['ink'], 'readwrite', s => { for (const page of ink) s.put(page); });
+  done.notes += ink.length;
+  const newWords = listOf(data.words).filter(word => typeof word.id === 'string' && typeof word.word === 'string' && !((words.get(word.id)?.reviews ?? -1) >= (word.reviews || 0)));
+  done.words = newWords.filter(word => !words.has(word.id)).length;
+  if (newWords.length) await store(['words'], 'readwrite', s => { for (const word of newWords) s.put(word); });
+  for (const word of newWords) words.set(word.id, word);
+
+  // Your place in each book: the later of the two.
+  for (const [key, position] of Object.entries(data.positions || {})) {
+    if (!position?.path || key === book?.key) continue;
+    const mine = positionOf(key);
+    if (!mine || (position.when || 0) > (mine.when || 0)) try { localStorage.setItem('reader:position:' + key, JSON.stringify(position)); } catch {}
+  }
+  mergeStats(data.stats);
+  if (first) {
+    for (const name of BACKUP_KEPT) if (typeof data.kept?.[name] === 'string') try { localStorage.setItem(name, data.kept[name]); } catch {}
+    takeSettings(data.settings);
+    try {
+      Object.assign(speech, JSON.parse(localStorage.getItem('reader:speech')), { voice: null }); // its voice isn't on this device
+      saveSpeech();
+      Object.assign(translation, JSON.parse(localStorage.getItem('reader:translate')));
+    } catch {}
+  }
+  if (book) { loadMarks(); loadInk(); }
+  navigator.storage?.persist?.().catch(() => {});
+  return done;
+}
+
+// The same day may be in both, so the longer count stands.
+function mergeStats(from) {
+  const most = (a, b) => Math.max(Number(a) || 0, Number(b) || 0);
+  for (const [day, read] of Object.entries(from?.days || {})) {
+    if (!/^\d{4}-\d\d-\d\d$/.test(day)) continue;
+    const mine = stats.days[day] ??= { ms: 0, pages: 0 };
+    mine.ms = most(mine.ms, read?.ms);
+    mine.pages = most(mine.pages, read?.pages);
+  }
+  for (const [key, read] of Object.entries(from?.books || {})) {
+    if (!read) continue;
+    const mine = stats.books[key] ??= { title: String(read.title || ''), ms: 0, pages: 0 };
+    mine.ms = most(mine.ms, read.ms);
+    mine.pages = most(mine.pages, read.pages);
+    if (most(mine.last, read.last)) mine.last = most(mine.last, read.last);
+    if (read.finished) mine.finished ||= Number(read.finished);
+  }
+  if ((Number(from?.pace?.ms) || 0) > stats.pace.ms) stats.pace = { chars: Number(from.pace.chars) || 0, ms: Number(from.pace.ms) };
+  saveStats();
+}
+
+// Settings from a backup: only those this reader has.
+function takeSettings(from) {
+  if (!from || typeof from !== 'object') return;
+  if (from.size >= MIN_SIZE && from.size <= MAX_SIZE) settings.size = Math.round(from.size);
+  for (const input of els.settingInputs) if (from[input.name] === input.value) settings[input.name] = input.value;
+  applySettings();
+}
+
+/* --- The panel --- */
+
+let backingUp = false;
+
+function showBackup({ text = '', status = '', bad = false, progress = null, main = null, other = null } = {}) {
+  els.backupText.textContent = text;
+  els.backupStatus.textContent = status;
+  els.backupStatus.classList.toggle('bad', bad);
+  els.backupProgress.hidden = progress == null;
+  if (progress != null) els.backupProgress.firstElementChild.style.transform = `scaleX(${progress})`;
+  for (const [button, action] of [[els.backupMain, main], [els.backupOther, other]]) {
+    button.hidden = !action;
+    button.textContent = action?.[0] || '';
+    button.onclick = action?.[1] || null;
+  }
+}
+
+function openBackup() {
+  if (!els.backup.matches(':popover-open')) els.backup.showPopover();
+}
+
+// What the panel shows when nothing is going on.
+function backupHome(message = '', bad = false) {
+  let last = null;
+  try { last = JSON.parse(localStorage.getItem('reader:backup')); } catch {}
+  const when = last && new Date(last.when).toLocaleDateString(undefined, { dateStyle: 'medium' });
+  showBackup({
+    text: 'A backup is one file with your books, highlights, notes, handwriting, saved words, your place in each book and your reading stats. Keep it somewhere safe, or open it on another phone or computer to carry on there.',
+    status: message || (last ? `Last backup: ${when}, ${plural(last.books, 'book')}.` : 'You haven’t made a backup yet.'), bad,
+    main: ['Save a backup', runBackup], other: ['Restore a backup', () => els.backupInput.click()],
+  });
+}
+
+async function working(task) {
+  if (backingUp) return undefined;
+  backingUp = true;
+  let shown = 0;
+  try {
+    return await task((progress, status) => {
+      if (progress < 1 && Date.now() - shown < 80) return;
+      shown = Date.now();
+      showBackup({ text: status, status: 'Keep Book Reader open until it’s done.', progress });
+    });
+  } finally { backingUp = false; }
+}
+
+async function runBackup() {
+  try {
+    const made = await working(saveBackup);
+    if (!made) { if (!backingUp) backupHome(); return; }
+    try { localStorage.setItem('reader:backup', JSON.stringify({ when: Date.now(), books: made.books })); } catch {}
+    const left = !made.missing.length ? '' : made.missing.length === 1 ? ` The file of “${made.missing[0]}” couldn’t be read, so only your notes and place in it are saved.`
+      : ` The files of ${made.missing.length} books couldn’t be read, so only your notes and places in them are saved.`;
+    const message = `Saved ${plural(made.books, 'book')}, ${spellSize(made.zip.size)}.${left}`;
+    backupHome(message);
+    if (!els.backup.matches(':popover-open')) toast(message);
+  } catch (err) {
+    console.error(err);
+    backupHome('The backup couldn’t be saved. There may not be enough room for it.', true);
+    if (!els.backup.matches(':popover-open')) toast('The backup couldn’t be saved.');
+  }
+}
+
+async function chooseBackup(file) {
+  if (!file || backingUp) return;
+  try {
+    offerRestore(await readBackup(file));
+  } catch (err) {
+    if (!(err instanceof ReaderError)) console.error(err);
+    backupHome(`“${file.name}” couldn’t be restored: ${err instanceof ReaderError ? err.message : 'it couldn’t be read.'}`, true);
+    openBackup();
+  }
+}
+
+function offerRestore(backup) {
+  const { data } = backup, made = new Date(data.made);
+  const notes = listOf(data.marks).reduce((n, m) => n + listOf(m.items).length, 0) + listOf(data.ink).length;
+  const what = [plural(data.books.length, 'book'), notes && plural(notes, 'note'), listOf(data.words).length && plural(data.words.length, 'word')].filter(Boolean);
+  showBackup({
+    text: `This backup${Number.isNaN(+made) ? '' : ` from ${made.toLocaleDateString(undefined, { dateStyle: 'long' })}`} has ${what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what.at(-1)}` : what[0]}.`,
+    status: 'They’re added to your library. Nothing here is removed.',
+    main: ['Restore', () => runRestore(backup)], other: ['Cancel', () => { backupHome(); els.backup.hidePopover(); }],
+  });
+  openBackup();
+}
+
+async function runRestore(backup) {
+  try {
+    const done = await working(progress => restoreBackup(backup, progress));
+    if (!done) return;
+    const got = [plural(done.books, 'book'), done.notes && plural(done.notes, 'note'), done.words && plural(done.words, 'word')].filter(Boolean);
+    const news = done.books + done.notes + done.words ? `Restored ${got.length > 1 ? `${got.slice(0, -1).join(', ')} and ${got.at(-1)}` : got[0]}.` : 'Everything in it was here already.';
+    const without = done.without.length ? ` The backup doesn’t have the file of ${done.without.length === 1 ? `“${done.without[0]}”` : plural(done.without.length, 'book')}: open it here and your notes and place will be there.` : '';
+    showBackup({
+      text: news + without, status: done.full ? 'This device ran out of room, so some books are left out.' : '', bad: done.full,
+      main: ['Done', () => { els.backup.hidePopover(); }],
+    });
+    if (!els.backup.matches(':popover-open')) toast(news);
+  } catch (err) {
+    console.error(err);
+    showBackup({ text: 'The backup couldn’t be restored.', status: 'It may be damaged. What was restored before that is kept.', bad: true, main: ['Close', () => els.backup.hidePopover()] });
+  }
+  if (!els.welcome.hidden) renderHome();
+}
+
 /* ---------- The library's pages ---------- */
 
 // The library has your books, your words, free books to download, and how much you've read.
@@ -5979,6 +6434,7 @@ async function openFound(item) {
 function showLibrary() {
   countTime();
   closePlayer();
+  if (!held) holdNow(); // the page has only just been turned to
   savePosition();
   hideDefinition(true);
   setToc(false);
@@ -5996,6 +6452,7 @@ function showReader() {
   lastCount = Date.now();
   active();
   relayout();
+  if (currentPath) main.show(currentPage);
   repaginate(); // if it was measuring when the reader was put away
   frame.contentWindow?.focus();
 }
@@ -6060,6 +6517,9 @@ refreshDownloadedPairs();
 for (const tab of els.homeTabs) tab.addEventListener('click', () => openHomeTab(tab.dataset.tab));
 els.freeFirst.addEventListener('click', () => openHomeTab('free'));
 els.where.addEventListener('click', nextWhere);
+$('backup-btn').addEventListener('click', () => { if (!backingUp) backupHome(); openBackup(); });
+$('restore-first').addEventListener('click', () => els.backupInput.click());
+els.backupInput.addEventListener('change', () => { chooseBackup(els.backupInput.files[0]); els.backupInput.value = ''; });
 for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, active, { passive: true });
 setInterval(countTime, 15000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) countTime(true); else { lastCount = Date.now(); active(); } });
@@ -6146,7 +6606,32 @@ async function openFromApp({ name, data, path }) {
   while (busy) await new Promise(resolve => setTimeout(resolve, 100));
   openFile(new File([data], name, { type: typeOfName(name) }), null, path ? { path } : null);
 }
-Promise.resolve(window.readerHost?.onOpenBook(openFromApp))
+
+// In the phone apps, a book tapped in another app (a chat, an email, the files app) comes as a
+// copy, to be read once and kept in the library. Resolves to how many came.
+async function openHanded() {
+  const { files = [], failed = 0 } = await nativeApp('handed');
+  if (failed) toast('That file couldn’t be opened. The app it’s in may not have finished downloading it.');
+  for (const { path, name } of files) {
+    try {
+      const response = await fetch(deviceUrl(path));
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.blob();
+      // Some apps give a file no name, or one without its ending.
+      const pdf = (await data.slice(0, 1024).text()).includes('%PDF-');
+      openFromApp({ name: /\.(epub|pdf|zip)$/i.test(name) ? name : `${name || 'Book'}.${pdf ? 'pdf' : 'epub'}`, data });
+    } catch (err) {
+      console.error(err);
+      toast(`“${name}” couldn’t be opened.`);
+    } finally {
+      nativeApp('handedRead', { path }).catch(() => {});
+    }
+  }
+  return files.length;
+}
+if (nativeApp) window.addEventListener('readerHanded', () => openHanded().catch(err => console.warn(err)));
+
+Promise.resolve(nativeApp ? openHanded() : window.readerHost?.onOpenBook(openFromApp))
   .catch(err => console.warn('Could not reach the app', err))
   .then(waiting => { if (!waiting) reopenLastBook(); else renderLibrary(); });
 
