@@ -309,6 +309,8 @@
   .home-nav button:focus-visible { outline-offset: -2px; }
   @media (max-width: 480px) { .home-nav { justify-content: space-between; gap: .9rem; } .home-nav button { font-size: .88rem; } }
   .home-panel { min-width: 0; padding-bottom: 1.5rem; }
+  .home-foot { margin: 0; font-size: .82rem; }
+  .home-foot a { display: inline-block; padding: .6rem 0; color: var(--muted); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .empty-note { max-width: 32rem; padding: 1.5rem 0; }
   .empty-note h2 { margin: 0 0 .4rem; font: 400 1.35rem/1.25 var(--serif); }
@@ -405,7 +407,13 @@
   }
   .scan-ask h2 { margin: 0 0 .35rem; font: 600 1.05rem var(--serif); }
   .scan-ask p { margin: 0 0 .75rem; }
-  .scan-ask p:last-child { margin: 0; display: flex; gap: .5rem; }
+  .scan-ask p:last-child { margin: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+  .scan-chosen { margin: 0 0 .75rem; padding: 0; list-style: none; }
+  .scan-chosen:empty { display: none; }
+  .scan-chosen li { display: flex; align-items: center; justify-content: space-between; gap: .5rem; border-bottom: 1px solid var(--rule); color: var(--ink); }
+  .scan-chosen li:first-child { border-top: 1px solid var(--rule); }
+  .scan-chosen span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scan-chosen button { flex: none; border: 0; background: none; color: var(--accent); font: inherit; padding: .6rem .2rem; cursor: pointer; }
   .home-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
   .chips { display: flex; gap: .25rem; }
   .chips input { position: absolute; opacity: 0; pointer-events: none; }
@@ -588,7 +596,7 @@
         <p class="lede" id="welcome-text">Drop an EPUB or PDF file onto this page</p>
         <button class="choose" id="choose" type="button">Choose a file</button>
       </div>
-      <p class="imprint">It opens right here in your browser.<br>Nothing is uploaded.</p>
+      <p class="imprint" id="imprint">It opens right here in your browser.<br>Nothing is uploaded.</p>
     </div>
     <div class="first-steps"><button class="pill scan-btn scan-first" id="scan-first" type="button" hidden>Scan for books</button><button class="pill" id="free-first" type="button">Find free books</button></div>
     <p class="scan-status" id="scan-status" role="status"></p>
@@ -596,6 +604,12 @@
       <h2 id="scan-ask-title">Find the books on this device</h2>
       <p>To look for books, Book Reader needs to see the files on this device. On the next screen, turn on <b>Allow access to manage all files</b>, then come back.</p>
       <p><button class="pill solid" id="scan-allow" type="button">Continue</button><button class="pill" id="scan-cancel" type="button">Not now</button></p>
+    </section>
+    <section class="scan-ask" id="scan-choose" aria-labelledby="scan-choose-title" hidden>
+      <h2 id="scan-choose-title">Find the books on this device</h2>
+      <p>Choose a folder, and the books in it go on your shelves. Android keeps the Downloads folder closed to apps, so for books there, choose the files: hold one to select several.</p>
+      <ul class="scan-chosen" id="scan-chosen" aria-label="Chosen so far"></ul>
+      <p><button class="pill solid" id="scan-again" type="button">Scan again</button><button class="pill" id="scan-folder" type="button">Choose a folder</button><button class="pill" id="scan-files" type="button">Choose files</button><button class="pill" id="scan-close" type="button">Not now</button></p>
     </section>
     <p class="error" id="welcome-error" role="alert"></p>
     <div class="home-tools" id="home-tools" hidden>
@@ -610,6 +624,7 @@
     <section class="home-panel" id="words-panel" aria-label="My words" hidden></section>
     <section class="home-panel" id="free-panel" aria-label="Free books" hidden></section>
     <section class="home-panel" id="stats-panel" aria-label="Reading stats" hidden></section>
+    <p class="home-foot"><a href="https://rakgowda.github.io/book-reader/privacy.html" target="_blank" rel="noopener">Privacy</a></p>
   </div>
 </section>
 
@@ -1775,7 +1790,7 @@ const $ = id => document.getElementById(id);
 const els = {
   welcome: $('welcome'), titlePage: $('title-page'), welcomeTitle: $('welcome-title'), welcomeText: $('welcome-text'),
   welcomeError: $('welcome-error'), choose: $('choose'), fileInput: $('file-input'),
-  openFile: $('open-file'), backBtn: $('back-btn'), scanStatus: $('scan-status'), scanAsk: $('scan-ask'),
+  openFile: $('open-file'), backBtn: $('back-btn'), scanStatus: $('scan-status'), scanAsk: $('scan-ask'), scanChoose: $('scan-choose'), scanChosen: $('scan-chosen'), scanAgain: $('scan-again'),
   scanAllow: $('scan-allow'), scanCancel: $('scan-cancel'), homeTools: $('home-tools'), search: $('search'), shelves: $('shelves'),
   homeTabs: [...document.querySelectorAll('.home-nav button')], freeFirst: $('free-first'), where: $('where'),
   wordsPanel: $('words-panel'), freePanel: $('free-panel'), statsPanel: $('stats-panel'),
@@ -1831,10 +1846,15 @@ function toast(message) {
   toastTimer = setTimeout(() => els.toast.classList.remove('show'), 4500);
 }
 
+const inApp = !!(window.readerHost || window.Capacitor?.isNativePlatform?.());
+const welcomeLine = window.Capacitor?.isNativePlatform?.() ? 'Choose an EPUB or PDF file on this device' : 'Drop an EPUB or PDF file onto this page';
+els.welcomeText.textContent = welcomeLine;
+if (inApp) $('imprint').replaceChildren('It stays on this device.', document.createElement('br'), 'Nothing is uploaded.');
+
 function setWelcome(state, name) {
   els.welcome.classList.toggle('busy', state === 'busy');
   els.welcomeTitle.textContent = state === 'busy' ? 'Opening…' : state === 'drag' ? 'Let go to open' : 'Open a book';
-  els.welcomeText.textContent = state === 'busy' ? name : 'Drop an EPUB or PDF file onto this page';
+  els.welcomeText.textContent = state === 'busy' ? name : welcomeLine;
 }
 
 // `kept` is the book's entry in the library, when it's opened from there; `source` says where its
@@ -5259,10 +5279,11 @@ async function keepBook(opened, file, kept, source) {
 
 /* ---------- Where books are, and reading them again ---------- */
 
-// The apps say where a book is by its path. On the web, a folder you chose gives file handles
+// The apps say where a book is by its path or, for one chosen on Android, its address. On the web, a folder you chose gives file handles
 // (in Chrome and Edge), or just the files, for as long as the page is open.
 class NeedsPermission extends Error {}
 
+const contentUrl = uri => new URL(uri.replace(/^content:\/\//, '/_capacitor_content_/'), location.origin).href;
 const deviceUrl = path => new URL('/_capacitor_file_' + path.split('/').map(encodeURIComponent).join('/'), location.origin).href;
 
 async function readSource(source, name, { ask = true } = {}) {
@@ -5277,10 +5298,10 @@ async function readSource(source, name, { ask = true } = {}) {
     const read = await window.readerHost.readBook(source.path);
     return new File([read.data], read.name, { type: typeOfName(read.name) });
   }
-  if (source.path && window.Capacitor?.isNativePlatform?.()) {
-    const response = await fetch(deviceUrl(source.path));
+  if ((source.path || source.uri) && window.Capacitor?.isNativePlatform?.()) {
+    const response = await fetch(source.uri ? contentUrl(source.uri) : deviceUrl(source.path));
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const fileName = name || source.path.split('/').pop();
+    const fileName = name || (source.path ? source.path.split('/').pop() : 'book');
     return new File([await response.blob()], fileName, { type: typeOfName(fileName) });
   }
   throw new Error('This book’s file can’t be reached from here.');
@@ -5292,11 +5313,12 @@ const scanner = (() => {
   const cap = window.Capacitor;
   if (window.readerHost?.scanBooks) return { kind: 'desktop', label: 'Scan for books', scan: () => window.readerHost.scanBooks() };
   if (cap?.isNativePlatform?.() && cap.isPluginAvailable?.('BookFiles')) {
-    const call = (method) => cap.nativePromise('BookFiles', method, {});
+    const call = (method, options = {}) => cap.nativePromise('BookFiles', method, options);
     const ios = cap.getPlatform() === 'ios';
     return {
       kind: ios ? 'ios' : 'android', label: ios ? 'Find books' : 'Scan for books',
       access: () => call('access'), requestAccess: () => call('requestAccess'), scan: () => call('scan'),
+      chooseFolder: () => call('chooseFolder'), chooseFiles: () => call('chooseFiles'), forget: uri => call('forget', { uri }),
     };
   }
   if (window.showDirectoryPicker) return { kind: 'folder', label: 'Scan a folder', scan: scanFolder };
@@ -5356,7 +5378,7 @@ function shelveScan({ files, roots }) {
     const root = roots[index];
     const folders = (root ? f.path.slice(root.path.length + 1) : f.path).split(/[\\/]/).slice(0, -1);
     const folder = !folders.length ? root?.label || 'Books' : (index > 0 ? [root.label, ...folders] : folders).join(' / ');
-    const source = f.handle ? { handle: f.handle } : f.file ? { file: f.file } : { path: f.path };
+    const source = f.handle ? { handle: f.handle } : f.file ? { file: f.file } : f.uri ? { uri: f.uri } : { path: f.path };
     return { id: f.path, name: f.name, size: f.size, modified: Math.round(f.modified), format: /\.pdf$/i.test(f.name) ? 'pdf' : 'epub', folder, source };
   });
 }
@@ -5368,11 +5390,13 @@ const coverKeyOf = item => `found:${item.id}|${item.size}|${item.modified}`;
 let scanning = false;
 let sessionFound = null; // what a scan found when its files can't be kept, as on the web without file handles
 
-async function startScan({ quiet = false } = {}) {
+async function startScan({ quiet = false, chosen = false } = {}) {
   if (!scanner || scanning) return;
-  els.scanAsk.hidden = true;
+  els.scanAsk.hidden = els.scanChoose.hidden = true;
   if (scanner.access) {
     const state = await scanner.access().catch(() => ({ granted: false }));
+    if (state.choosing) scanner.choosing = true;
+    if (state.choosing && !quiet && !chosen) return showChosen(state);
     if (!state.granted) {
       if (quiet) return;
       if (state.settings) { els.scanAsk.hidden = false; return; } // Android 11 and later: explain the Settings screen first
@@ -5400,6 +5424,34 @@ async function startScan({ quiet = false } = {}) {
   scanning = false;
   setScanning(false);
   renderLibrary();
+}
+
+// Android from Google Play: folders and files are chosen, rather than all of them seen.
+function showChosen(state) {
+  els.scanChoose.hidden = false;
+  requestAnimationFrame(() => els.scanChoose.scrollIntoView({ block: 'nearest' }));
+  els.scanAgain.hidden = !state.granted;
+  const row = (label, uri) => {
+    const li = document.createElement('li');
+    const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Remove' });
+    remove.setAttribute('aria-label', `Remove ${label}`);
+    remove.addEventListener('click', async () => {
+      const left = await scanner.forget(uri).catch(() => null);
+      if (!left) return;
+      await startScan({ chosen: true });
+      showChosen(left);
+    });
+    li.append(span('', label), remove);
+    return li;
+  };
+  els.scanChosen.replaceChildren(...state.folders.map(folder => row(folder.name, folder.uri)),
+    ...(state.files ? [row(state.files === 1 ? '1 file' : `${state.files} files`, '')] : []));
+}
+
+async function chooseScan(choose) {
+  const state = await choose().catch(err => { console.warn(err); return null; });
+  if (!state) els.scanStatus.textContent = 'This device has no way to choose files.';
+  else if (state.picked) startScan({ chosen: true });
 }
 
 async function allowScan() {
@@ -5430,7 +5482,7 @@ function updateScanStatus() {
     els.scanStatus.textContent = hint;
     return;
   }
-  const where = { desktop: ' in your home folder', android: ' on this device', ios: ' in the Book Reader folder' }[scanner.kind] ?? (scan.where ? ` in “${scan.where}”` : '');
+  const where = { desktop: ' in your home folder', android: scanner.choosing ? '' : ' on this device', ios: ' in the Book Reader folder' }[scanner.kind] ?? (scan.where ? ` in “${scan.where}”` : '');
   const books = scan.count === 1 ? '1 book' : `${scan.count.toLocaleString()} books`;
   const folders = scan.folders > 1 ? ` in ${scan.folders} folders` : '';
   const when = new Date(scan.when).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -6015,6 +6067,10 @@ for (const button of document.querySelectorAll('.scan-btn')) {
 updateScanStatus();
 els.scanAllow.addEventListener('click', allowScan);
 els.scanCancel.addEventListener('click', () => { els.scanAsk.hidden = true; });
+els.scanAgain.addEventListener('click', () => startScan({ chosen: true }));
+$('scan-folder').addEventListener('click', () => chooseScan(scanner.chooseFolder));
+$('scan-files').addEventListener('click', () => chooseScan(scanner.chooseFiles));
+$('scan-close').addEventListener('click', () => { els.scanChoose.hidden = true; });
 for (const input of document.querySelectorAll('input[name="kind"]')) {
   input.addEventListener('change', () => { libraryFilter.kind = input.value; renderLibrary(); });
 }

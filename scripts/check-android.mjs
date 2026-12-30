@@ -1,11 +1,13 @@
 // Tries the Android app on a running emulator, over the real internet: downloads a free book and
-// a voice, reads aloud with the screen off, and uses the lock screen's controls.
-//   node scripts/check-android.mjs path/to/app-debug.apk [folder for screenshots]
+// a voice, reads aloud with the screen off, and uses the lock screen's controls. Then installs the
+// Google Play version over it, and chooses a folder and files of books in Android's own picker.
+//   node scripts/check-android.mjs app-debug.apk [folder for screenshots] [app-release.apk]
+// The release APK has to be made with "webContentsDebuggingEnabled" on, to reach its page.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-const [apk, out = 'android-check'] = process.argv.slice(2);
+const [apk, out = 'android-check', release] = process.argv.slice(2);
 const APP = 'io.github.rakgowda.bookreader';
 mkdirSync(out, { recursive: true });
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -202,6 +204,91 @@ await part('Stats', async () => {
   await wait(1500);
   check('reading time was counted', await run('return today().ms > 60000'), await run('return spellTime(today().ms)'));
   picture('stats');
+});
+
+/* ----- The Google Play version ----- */
+
+// What's on the screen, in other apps too: a list of { text, about, x, y, w, h, class }
+function screen() {
+  shell('uiautomator dump /sdcard/screen.xml');
+  return [...shell('cat /sdcard/screen.xml').matchAll(/<node [^>]*>/g)].map(([node]) => {
+    const value = name => node.match(new RegExp(` ${name}="([^"]*)"`))?.[1].replace(/&amp;/g, '&') ?? '';
+    const [x1, y1, x2, y2] = value('bounds').match(/\d+/g).map(Number);
+    return { text: value('text'), about: value('content-desc'), id: value('resource-id'), x: (x1 + x2) / 2 | 0, y: (y1 + y2) / 2 | 0, w: x2 - x1, h: y2 - y1 };
+  }).filter(node => node.w > 0 && node.h > 0);
+}
+async function find(pattern, seconds = 15) {
+  for (let end = Date.now() + seconds * 1000; Date.now() < end; await wait(700)) {
+    let nodes = [];
+    try { nodes = screen(); } catch {}
+    const node = nodes.find(n => pattern.test(n.text)) || nodes.find(n => pattern.test(n.about));
+    if (node) return node;
+  }
+  throw new Error(`Not on the screen: ${pattern}. There was: ${screen().map(n => n.text || n.about).filter(Boolean).join(' | ').slice(0, 500)}`);
+}
+const tap = async (pattern, hold = 0) => { const { x, y } = await find(pattern); shell(hold ? `input swipe ${x} ${y} ${x} ${y} ${hold}` : `input tap ${x} ${y}`); await wait(1200); };
+const shelves = () => run('return [...document.querySelectorAll("#shelves h2")].map(h => h.innerText.replace(/\\s+/g, " "))');
+
+if (release) await part('The Google Play version', async () => {
+  const mine = new URL('check-book.epub', import.meta.url).pathname;
+  shell('mkdir -p /sdcard/Documents/Novels/Old');
+  for (const to of ['Documents/Novels/In a folder.epub', 'Documents/Novels/Old/Deeper.epub', 'Download/First download.epub', 'Download/Second download.epub']) adb('push', mine, '/sdcard/' + to);
+  shell('content call --uri content://media --method scan_volume --arg external_primary');
+  const kept = () => run('return (await library.list()).map(b => b.title).sort()');
+  const before = await kept();
+  adb('install', '-r', release);
+  const about = shell(`dumpsys package ${APP}`);
+  check('it can’t ask to see every file', !/EXTERNAL_STORAGE/.test(about), about.match(/android\.permission\.\w+/g)?.filter((p, i, all) => all.indexOf(p) === i));
+  check('it isn’t a debug build', !/flags=\[[^\]]*DEBUGGABLE/.test(about), about.match(/version(Code|Name)=\S+/g));
+  shell(`am start -W -n ${APP}/.MainActivity`);
+  await connect();
+  await until('document.readyState === "complete" && typeof openHomeTab === "function"');
+  check('the books are still there after the update', before.length > 0 && JSON.stringify(await kept()) === JSON.stringify(before), await kept());
+
+  await until('!busy');
+  await run('showLibrary(); openHomeTab("library"); document.querySelector("#scan-btn").click()');
+  check('it asks where to look', await until('!els.scanChoose.hidden && els.scanAsk.hidden', 10));
+  await wait(800);
+  picture('choose');
+  await run('$("scan-folder").click()');
+  await tap(/^Novels$/);
+  picture('choose-folder');
+  await tap(/^use this folder$/i);
+  await tap(/^allow$/i);
+  check('the folder’s books are on the shelves', await until('document.querySelectorAll("#shelves .shelf, #shelves section").length && [...document.querySelectorAll("#shelves h2")].some(h => h.innerText.includes("Novels"))', 20), await shelves());
+
+  await run('document.querySelector("#scan-btn").click()');
+  await until('!els.scanChoose.hidden', 10);
+  await run('$("scan-files").click()');
+  await tap(/^First download/, 1200);
+  await tap(/^Second download/);
+  picture('choose-files');
+  await tap(/^(select|open)$/i);
+  check('and the files chosen in Downloads', await until('[...document.querySelectorAll("#shelves h2")].some(h => h.innerText.includes("Files you chose"))', 20), await shelves());
+  await wait(1500);
+  picture('shelves');
+
+  // Read them after starting again, without choosing again
+  shell(`am force-stop ${APP}`);
+  await wait(1000);
+  shell(`am start -W -n ${APP}/.MainActivity`);
+  await connect();
+  await until('document.readyState === "complete" && typeof openHomeTab === "function"');
+  for (const [name, where] of [['Deeper.epub', 'a folder in the folder'], ['Second download.epub', 'Downloads']]) {
+    await run(`const item = (await library.found()).find(i => i.name === ${JSON.stringify(name)}); await openFound(item)`);
+    check(`a book in ${where} opens after starting again`, await until(OPEN + ' && book.title === "The Lamp Keeper"', 20), await run('return book?.title'));
+  }
+  await run('showLibrary(); openHomeTab("library"); document.querySelector("#scan-btn").click()');
+  await until('!els.scanChoose.hidden', 10);
+  check('what was chosen is listed', await run('return els.scanChosen.children.length === 2'), await run('return [...els.scanChosen.children].map(li => li.innerText)'));
+  await run('els.scanChosen.querySelector("button").click()');
+  check('and a folder can be removed', await until('els.scanChosen.children.length === 1 && ![...document.querySelectorAll("#shelves h2")].some(h => h.innerText.includes("Novels"))', 20), await shelves());
+
+  await run('$("scan-close").click(); await openFound((await library.found())[0]); els.listenBtn.click()');
+  check('it reads aloud', await until('say.playing && piper.playing && piper.sound.currentTime > 0', 90), await run('return els.sayStatus.textContent'));
+  await wait(2000);
+  check('with the service running', /isForeground=true/.test(shell(`dumpsys activity services ${APP}`)));
+  await run('closePlayer()');
 });
 
 const crashes = adb('logcat', '-d', '-b', 'crash').split('\n').filter(line => line.includes(APP) || /FATAL|Exception/.test(line));

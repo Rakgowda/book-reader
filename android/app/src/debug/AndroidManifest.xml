@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- The APK from GitHub looks for books all over the device. Google Play doesn't let a reading app
+     ask for that, so the release build, which goes there, has folders and files chosen instead
+     (see BookFilesPlugin). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- The storage permission up to Android 10, then All files access -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
+    <application android:requestLegacyExternalStorage="true" />
+</manifest>

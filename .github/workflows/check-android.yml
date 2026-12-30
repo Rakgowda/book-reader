@@ -1,6 +1,6 @@
 # Tries the Android app in an emulator, over the real internet: a free book, a voice, reading with
-# the screen off and the lock screen's controls (scripts/check-android.mjs). Run it from the
-# Actions tab. Screenshots are under the run's "Artifacts".
+# the screen off and the lock screen's controls, then the Google Play version, installed over it
+# (scripts/check-android.mjs). Run it from the Actions tab. Screenshots are under the run's "Artifacts".
 name: Check the Android app
 
 on:
@@ -34,7 +34,12 @@ jobs:
           export PASSWORD="$(openssl rand -hex 24)"
           keytool -genkeypair -storetype PKCS12 -keystore made-up.p12 -alias book-reader -keyalg RSA -keysize 4096 -validity 1 -dname "CN=Made up" -storepass:env PASSWORD
           export ANDROID_CERTIFICATE="$(keytool -exportcert -keystore made-up.p12 -alias book-reader -storepass:env PASSWORD | sha256sum | cut -d' ' -f1)"
-          ANDROID_SIGNING_KEY="$PASSWORD:$(base64 -w0 made-up.p12)" scripts/build-apk.sh
+          export ANDROID_SIGNING_KEY="$PASSWORD:$(base64 -w0 made-up.p12)"
+          scripts/build-apk.sh
+          # The Google Play version again, as an APK whose page the check can reach
+          node -e 'const fs = require("fs"), f = "capacitor.config.json", c = JSON.parse(fs.readFileSync(f)); c.android = { ...c.android, webContentsDebuggingEnabled: true }; fs.writeFileSync(f, JSON.stringify(c))'
+          npx cap copy android
+          scripts/build-apk.sh assembleRelease
       - name: Start an emulator
         env:
           # avdmanager and the emulator otherwise look for it in different folders
@@ -55,7 +60,7 @@ jobs:
             sleep 3
           done
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-      - run: node scripts/check-android.mjs android/app/build/outputs/apk/debug/app-debug.apk android-check
+      - run: node scripts/check-android.mjs android/app/build/outputs/apk/debug/app-debug.apk android-check android/app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v5
         if: always()
         with:
