@@ -32,7 +32,7 @@ Each build has a higher version number than the last, which Google insists on.
 3. Upload `app-release.aab`. For the release notes: `The first version.`
 4. Roll it out, then open the testers' link on your phone and install.
 
-If the app from GitHub is on the phone, uninstall it first: the one from Google Play has Google's key, so it can't go over it. **Uninstalling deletes the books, notes and places kept in the app**, so export the notes you want first.
+If the app from GitHub is on the phone, uninstall it first: the one from Google Play has Google's key, so it can't go over it. **Uninstalling deletes the books, notes and places kept in the app**, so first save them with **Backup and restore**, at the foot of the library, and restore that file in the app from Google Play. (The app's first versions don't have it: from those, only each book's notes can be exported.)
 
 ## 4. Fill in the store page
 
@@ -54,6 +54,8 @@ Book Reader opens the EPUB and PDF books on your phone or tablet and turns their
 YOUR LIBRARY
 • Choose the folders your books are in, and they appear on shelves with their covers
 • The book you were reading opens where you left off
+• Open a book straight from Files, Gmail and other apps
+• Back up your books, notes and places to one file, and restore it on another device
 • Browse and search tens of thousands of out-of-copyright books, and download the ones you like
 
 LISTEN
@@ -68,6 +70,8 @@ UNDERSTAND
 
 MAKE IT YOURS
 • Highlight in four colours, add notes and bookmarks, and export them
+• Write on the pages of PDFs and EPUBs with a pen or your finger
+• Zoom into PDF pages, and crop their margins for larger text
 • Search inside a book
 • Light, sepia and night pages; change the text's size, font, spacing and margins
 • See how much you read each day

@@ -1,5 +1,6 @@
 // Tries the Android app on a running emulator, over the real internet: downloads a free book and
-// a voice, reads aloud with the screen off, and uses the lock screen's controls.
+// a voice, reads aloud with the screen off, and uses the lock screen's controls; opens books from
+// another app, zooms, writes with a pen, and saves and restores a backup.
 //   node scripts/check-android.mjs app-debug.apk [folder for screenshots]
 // Given the Google Play version too, downloads the book, then installs that version over it, and
 // chooses a folder and files of books in Android's own picker.
@@ -217,7 +218,7 @@ if (!release) await part('Stats', async () => {
   picture('stats');
 });
 
-/* ----- The Google Play version ----- */
+/* ----- Other apps' screens ----- */
 
 // What's on the screen, in other apps too: a list of { text, about, x, y, w, h, class }
 function screen() {
@@ -238,6 +239,145 @@ async function find(pattern, seconds = 15) {
   throw new Error(`Not on the screen: ${pattern}. There was: ${screen().map(n => n.text || n.about).filter(Boolean).join(' | ').slice(0, 500)}`);
 }
 const tap = async (pattern, hold = 0) => { const { x, y } = await find(pattern); shell(hold ? `input swipe ${x} ${y} ${x} ${y} ${hold}` : `input tap ${x} ${y}`); await wait(1200); };
+
+/* ----- Books from other apps, zooming, the pen, and backups ----- */
+
+// A PDF of a few pages, each with its number and a paragraph.
+function makePdf(count) {
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Count ${count} /Kids [${Array.from({ length: count }, (_, i) => `${4 + 2 * i} 0 R`).join(' ')}] >>`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  for (let i = 0; i < count; i++) {
+    const text = `BT /F1 24 Tf 80 700 Td (Page number ${i + 1}) Tj /F1 12 Tf ${Array.from({ length: 20 }, () => '0 -20 Td (The lamp keeper walked along the harbour before the lamp was lit.) Tj').join(' ')} ET`;
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + 2 * i} 0 R >>`, `<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
+  }
+  let file = '%PDF-1.4\n';
+  const at = objects.map((object, i) => { const offset = file.length; file += `${i + 1} 0 obj\n${object}\nendobj\n`; return offset; });
+  const table = file.length;
+  return file + `xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${at.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`;
+}
+
+// Hands the app a file as another app would: its address at Android's media store, and leave to read it.
+function hand(name, type) {
+  const id = shell(`content query --uri content://media/external/file --projection _id --where "_display_name='${name}'"`).match(/_id=(\d+)/)?.[1];
+  if (!id) throw new Error(`Android’s media store doesn’t have ${name}`);
+  const uri = `content://media/external/file/${id}`;
+  const offered = shell(`cmd package query-activities --brief -a android.intent.action.VIEW -d ${uri} -t ${type}`);
+  check(`Android offers the app for ${type}`, offered.includes(APP), offered.trim().split('\n').slice(0, 6));
+  return shell(`am start -W -a android.intent.action.VIEW -d ${uri} -t ${type} --grant-read-uri-permission -p ${APP}`);
+}
+
+if (!release) await part('Books from other apps', async () => {
+  const made = path.join(out, 'Opened with.pdf');
+  writeFileSync(made, makePdf(5), 'latin1');
+  adb('push', new URL('check-book.epub', import.meta.url).pathname, '/sdcard/Download/Sent to me.epub');
+  adb('push', made, '/sdcard/Download/Opened with.pdf');
+  shell('content call --uri content://media --method scan_volume --arg external_primary');
+  await wait(2000);
+  // With the app closed
+  shell(`am force-stop ${APP}`);
+  await wait(1000);
+  hand('Sent to me.epub', 'application/epub+zip');
+  await connect();
+  await until('document.readyState === "complete" && typeof openHomeTab === "function"');
+  check('an EPUB opens the app, and in it the book', await until(OPEN + ' && book.title === "The Lamp Keeper"', 30), await run('return [book?.title]'));
+  // With it open
+  shell('am start -a android.settings.SETTINGS');
+  await wait(1500);
+  hand('Opened with.pdf', 'application/pdf');
+  check('a PDF opens in the app that’s already open', await until(OPEN + ' && book instanceof PdfBook && !book.drawing', 30), await run('return [book?.title, book?.count]'));
+  check('and it’s kept in the library', await run('return (await library.list()).some(b => b.format === "pdf" && b.title === book.title)'), await run('return (await library.list()).map(b => [b.title, b.format])'));
+  await wait(1000);
+  picture('opened-with');
+});
+
+const ratio = () => run('return devicePixelRatio');
+// A place on the page, as fractions of it, in the screen's pixels
+async function spot(x, y) {
+  const [left, top, width, height] = await run('const r = els.flip.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]'), scale = await ratio();
+  return [Math.round((left + width * x) * scale), Math.round((top + height * y) * scale)];
+}
+
+if (!release) await part('Zooming, and keeping the page', async () => {
+  await run('turnPage(1)');
+  await until(OPEN + ' && currentPage === 1');
+  await run('showLibrary()');
+  await wait(800);
+  await run('showReader()');
+  await wait(800);
+  check('the page is kept through the library', await run('return currentPage === 1 && main.doc.scrollingElement.scrollLeft > 0'), await run('return [currentPage, main.doc.scrollingElement.scrollLeft]'));
+  const [x, y] = await run('const r = els.flip.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * .3]');
+  const touch = (type, ...points) => send('Input.dispatchTouchEvent', { type, touchPoints: points.map((px, id) => ({ x: px, y, id })) });
+  await touch('touchStart', x - 40, x + 40);
+  for (let i = 1; i <= 10; i++) { await touch('touchMove', x - 40 - 6 * i, x + 40 + 6 * i); await wait(30); }
+  await touch('touchEnd');
+  await wait(1500);
+  check('a pinch zooms in', await run('return zoom.scale > 1.8'), await run('return zoom.scale'));
+  picture('zoomed');
+  await run('setZoom(1, 0, 0)');
+  await run('document.querySelector("[name=crop][value=crop]").click()');
+  check('the margins are cropped', await until('book.common && parseFloat(main.doc.querySelector(".reader-pdf-sheet").style.getPropertyValue("--cw")) < 1', 15), await run('return main.doc.querySelector(".reader-pdf-sheet").style.cssText'));
+  await wait(1000);
+  picture('cropped');
+});
+
+if (!release) await part('Writing with a pen', async () => {
+  await run('window.pens = []; main.doc.addEventListener("pointerdown", e => pens.push([e.pointerType, Math.round(e.clientX), Math.round(e.clientY), e.pressure]), true)');
+  const [x0, y0] = await spot(.25, .5), [x1, y1] = await spot(.6, .55), page = await run('return currentPage');
+  shell(`input stylus swipe ${x0} ${y0} ${x1} ${y1} 600`);
+  await wait(700);
+  check('Android’s pen is a pen to the page', await run('return pens[0]?.[0] === "pen"'), await run('return pens'));
+  check('it writes', await run('return ink.list.length === 1 && ink.list[0].strokes[0].points.length > 6'), await run('return ink.list.map(i => i.strokes.map(s => s.points.length / 3))'));
+  const drawn = await run('const r = main.ink.get(ink.list[0].id).querySelector("g").getBoundingClientRect(), f = frame.getBoundingClientRect(); return [f.left + r.left, f.top + r.top, f.left + r.right, f.top + r.bottom].map(v => Math.round(v * devicePixelRatio))');
+  check('where it was put', Math.abs(drawn[0] - x0) < 40 && Math.abs(drawn[1] - y0) < 40 && Math.abs(drawn[2] - x1) < 40, [[x0, y0, x1, y1], drawn]);
+  check('and doesn’t turn the page', await run('return currentPage') === page && await run('return penOpen'));
+  picture('pen');
+  await wait(600);
+  const [a, b] = await spot(.8, .4), [c] = await spot(.2, .4);
+  shell(`input swipe ${a} ${b} ${c} ${b} 150`);
+  check('a finger still turns the page', await until(OPEN + ` && currentPage === ${page + 1}`, 5), await run('return [currentPage, ink.list.length]'));
+  await run('turnPage(-1)');
+  await until(OPEN + ` && currentPage === ${page}`);
+  await run('pressPen(); setToc(true)');
+  await run('document.querySelector("[data-panel=notes]").click()');
+  await wait(1000);
+  picture('pen-notes');
+  check('it’s in the notes', await run('return document.querySelectorAll(".place-ink").length === 1'));
+  await run('setToc(false)');
+  await wait(1000);
+});
+
+if (!release) await part('A backup, and restoring it', async () => {
+  const summary = () => run('return { books: (await library.list()).map(b => b.title).sort(), ink: (await store(["ink"], "readonly", s => s.getAll())).length, marks: (await store(["marks"], "readonly", s => s.getAll())).flatMap(m => m.items).length }');
+  await run('showLibrary(); openHomeTab("library"); $("backup-btn").click()');
+  await wait(600);
+  picture('backup');
+  const before = await summary();
+  await run('els.backupMain.click()');
+  await tap(/^save$/i);
+  check('it’s saved where Android was told', await until('/^Saved/.test(els.backupStatus.textContent)', 60), await run('return [els.backupStatus.textContent, els.backupText.textContent]'));
+  const saved = shell('ls -l /sdcard/Download /sdcard/Documents').split('\n').filter(line => /Book Reader backup/.test(line));
+  check('as one file', saved.length === 1, saved);
+  picture('backup-saved');
+  // As on another phone: nothing in the app
+  check('the app is emptied', /Success/.test(shell(`pm clear ${APP}`)));
+  await wait(1500);
+  shell(`am start -W -n ${APP}/.MainActivity`);
+  await connect();
+  await until('document.readyState === "complete" && typeof openHomeTab === "function"');
+  await wait(1500);
+  picture('first-start');
+  check('there’s nothing in it', (await summary()).books.length === 0);
+  await run('$("restore-first").click()');
+  await tap(/^Book Reader backup/);
+  check('it’s read', await until('/has \\d+ books?/.test(els.backupText.textContent)', 30), await run('return els.backupText.textContent'));
+  await run('els.backupMain.click()');
+  check('it’s restored', await until('/^Restored/.test(els.backupText.textContent)', 60), await run('return els.backupText.textContent'));
+  picture('restored');
+  const after = await summary();
+  check('with all there was', before.books.length > 1 && before.ink === 1 && JSON.stringify(after) === JSON.stringify(before), [before, after]);
+});
+
+/* ----- The Google Play version ----- */
+
 const shelves = () => run('return [...document.querySelectorAll("#shelves h2")].map(h => h.innerText.replace(/\\s+/g, " "))');
 
 if (release) await part('The Google Play version', async () => {

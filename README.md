@@ -13,8 +13,10 @@ Open the page, then drop an `.epub` or `.pdf` file onto it or click **Choose a f
 - **Search** the book with the magnifying glass, **Ctrl+F** / **⌘F**, or **Search** in the drawer. Capitals and accents don't matter ("cafe" finds "café")
 - A library, with your books on shelves: **Reading now** (the books you've opened, with how far you've read), then a shelf for each folder a scan found books in. Covers are taken from the books (a PDF's first page); a book without one gets a cover drawn from its title. Show only EPUBs or PDFs, or search by title or author. **Library** in the reader takes you there, and **Back to the book** returns you to your page
 - **Scan for books**: the apps look through the device for every EPUB and PDF (see [Apps](#apps)); on the web, **Scan a folder** looks through a folder you choose (Chrome and Edge remember it; other desktop browsers until the page is closed)
-- Remembers your page in each book: the book you were reading opens again when you come back. A book found by a scan is read from where it is; one you open with **Open a file** is kept in this browser (the last 20)
-- PDFs read like the books: page by page, two side by side on a wide screen, with the same page flip, page numbers, the PDF's bookmarks as contents, its text selectable for the dictionary, and its pages shown light on dark at night
+- Remembers your page in each book: the book you were reading opens again when you come back. A book found by a scan is read from where it is; one you open with **Open a file** is kept in this browser (the last 60)
+- PDFs read like the books: page by page, two side by side on a wide screen, with the same page flip, page numbers, the PDF's bookmarks as contents, its text selectable for the dictionary, and its pages shown light on dark at night. **Zoom** with a pinch, a double tap, **Ctrl** and the mouse wheel, or **+** / **-** / **0**; then drag the page, and swipe at its edge to turn it. **Page margins › Crop** (under **Aa**) cuts off the white margins, so the text is larger
+- **Write with a pen**, on PDFs and EPUBs: a pen writes as soon as it touches the page, while your finger still turns the pages. The pencil in the top bar opens the tools (pen, highlighter, eraser, colours, thicknesses and undo), and lets you write with a finger or the mouse. See [Writing with a pen](#writing-with-a-pen)
+- **Backup and restore**: at the foot of the library, save your books, highlights, notes, handwriting, words, places and stats to one file, and load it on another device. See [Backups](#backups)
 - A dictionary: select a word (double-click, or press and hold on a touch screen) and its meaning shows on a card, with an example. It finds the word from other forms too ("went", "running", "mice", "gave up"), and links to Wiktionary for more
 - **Translate**: select a sentence or more, and its translation shows on a card; a word you select shows its translation under its meaning. Choose from more than 50 languages, among them Hindi, Kannada, Tamil, Telugu, Malayalam, Marathi, Bengali, Gujarati, Urdu, Arabic, Chinese, Japanese, Korean, Spanish, French and German. In the apps, translations are made on the device by Mozilla's open-source Firefox Translations: each language downloads once, then translates offline. See [Translation](#translation)
 - **My words**: **Save word** on the card keeps a word with its meaning, its translation and the sentence it came from. The library's **My words** page lists them, and shows them as flashcards: a word you know comes back after 1, 3, 7, 14, 30, then 90 days
@@ -32,8 +34,8 @@ The page is a single `index.html`, plus the dictionary's files in `dictionary/`,
 The same reader also comes as an app, built from this `index.html`:
 
 - **Desktop** (Windows, macOS, Linux), with [Electron](https://www.electronjs.org/). Open `.epub` and `.pdf` files by double-clicking them or with **Open with**, or with **File › Open Book…** (Ctrl+O / ⌘O). **Scan for books** looks through your home folder and the folders in it (not hidden folders, or apps' own). Your books and places are kept by the app.
-- **Android**, with [Capacitor](https://capacitorjs.com/). **Scan for books** looks through the phone's storage and SD card, including Downloads and WhatsApp's documents. The first time, Android asks you to turn on **Allow access to manage all files** for the app (on Android 10 and earlier, to allow access to files). After that, the app looks for new books each time it starts. In the version for Google Play, you choose the folders and files to look in.
-- **iPhone and iPad**, with Capacitor. An iPhone app can only see its own folder, so **Find books** shows the books you put in it: in the Files app, under **On My iPhone › Book Reader** (or in Finder, with the phone connected to a Mac).
+- **Android**, with [Capacitor](https://capacitorjs.com/). **Scan for books** looks through the phone's storage and SD card, including Downloads and WhatsApp's documents. The first time, Android asks you to turn on **Allow access to manage all files** for the app (on Android 10 and earlier, to allow access to files). After that, the app looks for new books each time it starts. In the version for Google Play, you choose the folders and files to look in. Tap an EPUB or PDF in another app, such as Files, Gmail or WhatsApp, and Android offers to open it with Book Reader; if it doesn't, share it to Book Reader.
+- **iPhone and iPad**, with Capacitor. An iPhone app can only see its own folder, so **Find books** shows the books you put in it: in the Files app, under **On My iPhone › Book Reader** (or in Finder, with the phone connected to a Mac). An EPUB or PDF in another app can be shared to Book Reader.
 
 ### Getting the apps
 
@@ -60,7 +62,7 @@ You need [Node.js](https://nodejs.org/) 24 or later. Run `npm install` once, the
 | `npm run ios` | open the iOS app in Xcode (on a Mac), to run or build it |
 | `npm run sync` | copy a changed `index.html`, dictionary and PDF reader into the iOS and Android apps |
 
-The app projects add a small plugin each that lists the books on the device: `android/app/src/main/java/io/github/rakgowda/bookreader/BookFilesPlugin.java` and `ios/App/App/BookFilesPlugin.swift`. The Android app has two more classes there: `ReaderPlugin.java` (the system's voices, for saying a word, and sharing) and `ReadingService.java` (reading aloud with the screen off).
+The app projects add a small plugin each that lists the books on the device and takes those opened from other apps: `android/app/src/main/java/io/github/rakgowda/bookreader/BookFilesPlugin.java` and `ios/App/App/BookFilesPlugin.swift`. The Android app has two more classes there: `ReaderPlugin.java` (the system's voices, for saying a word; sharing; books opened from other apps; and saving a backup) and `ReadingService.java` (reading aloud with the screen off).
 
 The app icon and launch screens are drawn in `assets/` (and `electron/icon.png` for desktop). After changing them, run `npx @capacitor/assets generate --iconBackgroundColor '#2b4c7e' --iconBackgroundColorDark '#2b4c7e' --splashBackgroundColor '#fcfcfa' --splashBackgroundColorDark '#17191d'`.
 
@@ -73,6 +75,22 @@ To build it again, download NLTK's [`wordnet31`](https://raw.githubusercontent.c
 ## PDF reader
 
 PDFs are drawn by [pdf.js](https://mozilla.github.io/pdf.js/) (Apache License 2.0, in `pdfjs/LICENSE`), its legacy build so it works in older phones' browsers too. It's loaded the first time a PDF is opened. To update it, change the `pdfjs-dist` version in `package.json`, run `npm install`, then `node scripts/copy-pdfjs.mjs`.
+
+## Writing with a pen
+
+- With the tools put away, a pen still taps like a finger, and held on a word it selects it. As soon as it's drawn across the page, it writes, and the tools appear.
+- A line gets thicker the harder you press, if the pen says how hard that is. The pen's other end, or its button, rubs out. A hand resting on the page does nothing.
+- To write with a finger, turn on the hand in the tools: then two fingers turn the page.
+- On a PDF, writing stays exactly where you put it. An EPUB's pages change with the text size, so there each piece of writing goes with the line of text it was written beside. It stays next to that line when you change the text's size, but a circle around a word may no longer fit it.
+- It's all in **Notes**, in the drawer, in the order of the book.
+
+It's kept with your highlights, in the browser or app, not in the PDF or EPUB file.
+
+## Backups
+
+A backup is a `.zip`: your books' files, their covers, and `backup.json` with the rest (highlights, notes, handwriting, saved words, your place in each book, stats and settings). Voices and translation languages aren't in it; they can be downloaded again.
+
+Restoring adds what's in the backup to what's already there, and removes nothing. Of two places in the same book, the later one is kept. Settings are only restored into an empty library. A backup isn't encrypted, so anyone who has the file can read it.
 
 ## Reading aloud
 
