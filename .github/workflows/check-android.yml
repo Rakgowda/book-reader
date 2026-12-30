@@ -1,6 +1,6 @@
 # Tries the Android app in an emulator, over the real internet: a free book, a voice, reading with
-# the screen off and the lock screen's controls, then the Google Play version, installed over it
-# (scripts/check-android.mjs). Run it from the Actions tab. Screenshots are under the run's "Artifacts".
+# the screen off and the lock screen's controls; and in another emulator, the Google Play version,
+# installed over it (scripts/check-android.mjs). Run it from the Actions tab. Screenshots are under the run's "Artifacts".
 name: Check the Android app
 
 on:
@@ -11,7 +11,11 @@ permissions:
 
 jobs:
   emulator:
-    name: Android emulator
+    name: ${{ matrix.app }}
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [The app from GitHub, The Google Play version]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -36,7 +40,8 @@ jobs:
           export ANDROID_CERTIFICATE="$(keytool -exportcert -keystore made-up.p12 -alias book-reader -storepass:env PASSWORD | sha256sum | cut -d' ' -f1)"
           export ANDROID_SIGNING_KEY="$PASSWORD:$(base64 -w0 made-up.p12)"
           scripts/build-apk.sh
-          # The Google Play version again, as an APK whose page the check can reach
+          if [ "${{ matrix.app }}" != "The Google Play version" ]; then exit; fi
+          # That version again, as an APK whose page the check can reach
           node -e 'const fs = require("fs"), f = "capacitor.config.json", c = JSON.parse(fs.readFileSync(f)); c.android = { ...c.android, webContentsDebuggingEnabled: true }; fs.writeFileSync(f, JSON.stringify(c))'
           npx cap copy android
           scripts/build-apk.sh assembleRelease
@@ -51,7 +56,8 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           yes | "$TOOLS/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
           echo no | "$TOOLS/avdmanager" create avd -n check -k "$IMAGE" -d pixel_7
-          nohup "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -cores 4 -gpu swiftshader_indirect > emulator.log 2>&1 &
+          # Without Vulkan, which nothing here needs: with it, the emulator itself stopped in some runs
+          nohup "$ANDROID_HOME/emulator/emulator" -avd check -no-window -no-audio -no-boot-anim -no-snapshot -memory 4096 -cores 4 -gpu swiftshader_indirect -feature -Vulkan > emulator.log 2>&1 &
           EMULATOR=$!
           for i in $(seq 100); do
             if ! kill -0 $EMULATOR 2> /dev/null; then echo "The emulator stopped"; cat emulator.log; exit 1; fi
@@ -60,11 +66,11 @@ jobs:
             sleep 3
           done
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-      - run: node scripts/check-android.mjs android/app/build/outputs/apk/debug/app-debug.apk android-check android/app/build/outputs/apk/release/app-release.apk
+      - run: node scripts/check-android.mjs android/app/build/outputs/apk/debug/app-debug.apk android-check ${{ matrix.app == 'The Google Play version' && 'android/app/build/outputs/apk/release/app-release.apk' || '' }}
       - name: Is the emulator still running?
         if: failure()
         run: |
-          pgrep -a qemu-system | cut -c1-120 || echo "The emulator stopped"
+          pgrep qemu-system || echo "The emulator stopped"
           tail -40 emulator.log
           sudo dmesg | grep -i 'out of memory\|oom-kill\|segfault\|qemu' | tail -10 || true
           free -m
@@ -73,7 +79,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: android-check
+          name: android-check-${{ matrix.app == 'The Google Play version' && 'google-play' || 'github' }}
           path: |
             android-check
             emulator.log

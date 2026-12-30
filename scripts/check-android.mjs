@@ -1,7 +1,9 @@
 // Tries the Android app on a running emulator, over the real internet: downloads a free book and
-// a voice, reads aloud with the screen off, and uses the lock screen's controls. Then installs the
-// Google Play version over it, and chooses a folder and files of books in Android's own picker.
-//   node scripts/check-android.mjs app-debug.apk [folder for screenshots] [app-release.apk]
+// a voice, reads aloud with the screen off, and uses the lock screen's controls.
+//   node scripts/check-android.mjs app-debug.apk [folder for screenshots]
+// Given the Google Play version too, downloads the book, then installs that version over it, and
+// chooses a folder and files of books in Android's own picker.
+//   node scripts/check-android.mjs app-debug.apk [folder for screenshots] app-release.apk
 // The release APK has to be made with "webContentsDebuggingEnabled" on, to reach its page.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -107,7 +109,7 @@ await part('Free books, from Project Gutenberg', async () => {
   check('and opens', await until(OPEN, 60), await run('return [book?.title, book?.chapters.length, els.pageNo.textContent]'));
 });
 
-await part('Highlighting, the system’s voices and sharing', async () => {
+if (!release) await part('Highlighting, the system’s voices and sharing', async () => {
   if (!await run('return !!book')) {
     const mine = readFileSync(new URL('check-book.epub', import.meta.url)).toString('base64');
     await run(`openFile(new File([Uint8Array.from(atob('${mine}'), c => c.charCodeAt(0))], 'check-book.epub'))`);
@@ -130,7 +132,7 @@ await part('Highlighting, the system’s voices and sharing', async () => {
   await wait(1500);
 });
 
-await part('Reading aloud', async () => {
+if (!release) await part('Reading aloud', async () => {
   await run('els.listenBtn.click(); [...document.querySelectorAll(".voice")].find(v => v.textContent.includes("Lessac")).querySelector(".voice-pick").click()');
   check('a voice downloads and reads', await until('say.playing && say.unit && piper.playing && piper.sound.currentTime > 0', 240), await run('return [els.sayStatus.textContent, say.unit?.key]'));
   await wait(3000);
@@ -199,7 +201,7 @@ await part('Reading aloud', async () => {
   check('closing the player ends the service', !/isForeground=true/.test(shell(`dumpsys activity services ${APP}`)));
 });
 
-await part('Stats', async () => {
+if (!release) await part('Stats', async () => {
   await run('showLibrary(); openHomeTab("stats")');
   await wait(1500);
   check('reading time was counted', await run('return today().ms > 60000'), await run('return spellTime(today().ms)'));
@@ -284,8 +286,10 @@ if (release) await part('The Google Play version', async () => {
   await run('els.scanChosen.querySelector("button").click()');
   check('and a folder can be removed', await until('els.scanChosen.children.length === 1 && ![...document.querySelectorAll("#shelves h2")].some(h => h.innerText.includes("Novels"))', 20), await shelves());
 
-  await run('$("scan-close").click(); await openFound((await library.found())[0]); els.listenBtn.click()');
-  check('it reads aloud', await until('say.playing && piper.playing && piper.sound.currentTime > 0', 90), await run('return els.sayStatus.textContent'));
+  await run('$("scan-close").click(); await openFound((await library.found())[0])');
+  await until(OPEN);
+  await run('els.listenBtn.click(); [...document.querySelectorAll(".voice")].find(v => v.textContent.includes("Lessac")).querySelector(".voice-pick").click()');
+  check('it reads aloud', await until('say.playing && piper.playing && piper.sound.currentTime > 0', 240), await run('return els.sayStatus.textContent'));
   await wait(2000);
   check('with the service running', /isForeground=true/.test(shell(`dumpsys activity services ${APP}`)));
   await run('closePlayer()');
