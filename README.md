@@ -32,7 +32,7 @@ The page is a single `index.html`, plus the dictionary's files in `dictionary/`,
 The same reader also comes as an app, built from this `index.html`:
 
 - **Desktop** (Windows, macOS, Linux), with [Electron](https://www.electronjs.org/). Open `.epub` and `.pdf` files by double-clicking them or with **Open with**, or with **File › Open Book…** (Ctrl+O / ⌘O). **Scan for books** looks through your home folder and the folders in it (not hidden folders, or apps' own). Your books and places are kept by the app.
-- **Android**, with [Capacitor](https://capacitorjs.com/). **Scan for books** looks through the phone's storage and SD card, including Downloads and WhatsApp's documents. The first time, Android asks you to turn on **Allow access to manage all files** for the app (on Android 10 and earlier, to allow access to files). After that, the app looks for new books each time it starts.
+- **Android**, with [Capacitor](https://capacitorjs.com/). **Scan for books** looks through the phone's storage and SD card, including Downloads and WhatsApp's documents. The first time, Android asks you to turn on **Allow access to manage all files** for the app (on Android 10 and earlier, to allow access to files). After that, the app looks for new books each time it starts. In the version for Google Play, you choose the folders and files to look in.
 - **iPhone and iPad**, with Capacitor. An iPhone app can only see its own folder, so **Find books** shows the books you put in it: in the Files app, under **On My iPhone › Book Reader** (or in Finder, with the phone connected to a Mac).
 
 ### Getting the apps
@@ -41,9 +41,10 @@ Every change is built on GitHub: open the **Actions** tab, pick the latest **Bui
 
 - `desktop-Windows` (installer), `desktop-macOS` (`.dmg` for Apple silicon and Intel), `desktop-Linux` (AppImage and `.deb`)
 - `android-apk`: install it on a phone that allows apps from outside the Play Store. It's signed with the app's permanent key, so it installs over the last version and keeps your books
+- `google-play-bundle`: the same app, for [Google Play](store/README.md)
 - `ios-simulator-app`: runs in Xcode's iOS Simulator only
 
-The desktop builds aren't signed. On Windows, choose **More info › Run anyway**. On macOS, open the app once, then choose **Open Anyway** under **System Settings › Privacy & Security**. To put the app on a real iPhone, or in the App Store or Play Store, it has to be signed with your own Apple or Google developer account (in Xcode or Android Studio).
+The desktop builds aren't signed. On Windows, choose **More info › Run anyway**. On macOS, open the app once, then choose **Open Anyway** under **System Settings › Privacy & Security**. To put the app on a real iPhone, or in the App Store, it has to be signed with your own Apple developer account, in Xcode. [Putting Book Reader on Google Play](store/README.md) has the steps for that, with the pictures and texts for its page there.
 
 The Android key is in the repository's `ANDROID_SIGNING_KEY` secret (**Settings › Secrets and variables › Actions**), and `scripts/build-apk.sh` signs with it. Keep a copy somewhere safe: GitHub doesn't show a secret again, and without the key no new version can be installed over the old one. A build without the secret, such as a fork's, is named `android-apk-temporary-key`.
 

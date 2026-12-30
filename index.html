@@ -5279,8 +5279,9 @@ async function keepBook(opened, file, kept, source) {
 
 /* ---------- Where books are, and reading them again ---------- */
 
-// The apps say where a book is by its path or, for one chosen on Android, its address. On the web, a folder you chose gives file handles
-// (in Chrome and Edge), or just the files, for as long as the page is open.
+// The apps say where a book is by its path or, for one chosen on Android, its address. On the web,
+// a folder you chose gives file handles (in Chrome and Edge), or just the files, for as long as the
+// page is open.
 class NeedsPermission extends Error {}
 
 const contentUrl = uri => new URL(uri.replace(/^content:\/\//, '/_capacitor_content_/'), location.origin).href;
@@ -5662,8 +5663,9 @@ function bookCard({ title, authors, format, record, meta = null, progress, curre
     x.addEventListener('click', remove);
     li.append(x);
   }
-  // Books without a cover yet get one when they come into view.
-  if (!record || (!record.cover && !record.failed && !record.key)) {
+  // Books without a cover yet get one when they come into view. One opened before then has only
+  // its key; one with no cover to show has a title too.
+  if (!record || (!record.cover && !record.failed && !record.title)) {
     li.coverJob = { ...coverJob, paint };
     coverObserver.observe(li);
   }
@@ -5967,7 +5969,10 @@ async function openFound(item) {
   }
   // The file itself is kept for books found without a way to read them again.
   const opened = await openFile(file, null, item.source.file ? null : item.source);
-  if (opened) library.setCover(coverKeyOf(item), { ...(record?.failed ? {} : record), key: opened.key }).catch(() => {});
+  if (opened) {
+    const key = coverKeyOf(item), now = await library.cover(key).catch(() => null); // made meanwhile, perhaps
+    library.setCover(key, { ...(now?.failed ? {} : now), key: opened.key }).catch(() => {});
+  }
 }
 
 // Back to the library from a book, and on to the book again.
