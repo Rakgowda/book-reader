@@ -220,7 +220,6 @@ public class BookFilesPlugin extends Plugin {
 
     @ActivityCallback
     private void chosenResult(PluginCall call, ActivityResult result) {
-        if (call == null) return;
         Intent data = result.getData();
         boolean picked = result.getResultCode() == Activity.RESULT_OK && data != null;
         if (picked) {
@@ -228,7 +227,9 @@ public class BookFilesPlugin extends Plugin {
             if (several != null) for (int i = 0; i < several.getItemCount(); i++) keep(several.getItemAt(i).getUri());
             else keep(data.getData());
         }
-        call.resolve(accessState().put("picked", picked));
+        // There's no call left if Android closed the app while the picker was open. What was chosen is
+        // kept all the same, and found by the next scan.
+        if (call != null) call.resolve(accessState().put("picked", picked));
     }
 
     private void keep(Uri uri) {
