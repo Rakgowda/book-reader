@@ -61,6 +61,15 @@ jobs:
           done
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
       - run: node scripts/check-android.mjs android/app/build/outputs/apk/debug/app-debug.apk android-check android/app/build/outputs/apk/release/app-release.apk
+      - name: Is the emulator still running?
+        if: failure()
+        run: |
+          pgrep -a qemu-system | cut -c1-120 || echo "The emulator stopped"
+          tail -40 emulator.log
+          sudo dmesg | grep -i 'out of memory\|oom-kill\|segfault\|qemu' | tail -10 || true
+          free -m
+          timeout 20 adb devices
+          timeout 20 adb logcat -d -b crash | tail -60 || true
       - uses: actions/upload-artifact@v5
         if: always()
         with:
