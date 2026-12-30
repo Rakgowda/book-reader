@@ -109,6 +109,15 @@ await part('Free books, from Project Gutenberg', async () => {
   check('and opens', await until(OPEN, 60), await run('return [book?.title, book?.chapters.length, els.pageNo.textContent]'));
 });
 
+if (!release) await part('The shelves', async () => {
+  await run('showLibrary(); openHomeTab("library")');
+  check('the book is on its shelf, with its cover', await until('[...document.querySelectorAll("#shelves img")].some(img => img.naturalWidth > 0)', 20), await run('return [...document.querySelectorAll("#shelves h2")].map(h => h.innerText)'));
+  await wait(3000);
+  picture('library');
+  await run('showReader()');
+  check('and back to the book', await until(OPEN));
+});
+
 if (!release) await part('Highlighting, the system’s voices and sharing', async () => {
   if (!await run('return !!book')) {
     const mine = readFileSync(new URL('check-book.epub', import.meta.url)).toString('base64');
