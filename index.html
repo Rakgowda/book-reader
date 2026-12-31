@@ -5391,6 +5391,11 @@ async function runSummary(ask = true) {
   const current = () => summing === mine && mine.controller === controller;
   mine.done = '';
   mine.waitsFor = null;
+  if (location.protocol === 'file:') {
+    drawSummary();
+    summaryStatus('Summaries work when the reader is opened from its web address, or in the app.');
+    return;
+  }
   if (wordsIn(mine.text) < SUMMARY_WORDS) {
     drawSummary();
     summaryStatus(!mine.text && book instanceof PdfBook ? 'This page is a picture: there’s no text in it to summarise.'

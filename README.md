@@ -2,7 +2,7 @@
 
 A simple web page for reading EPUB books and PDFs: https://rakgowda.github.io/book-reader/
 
-Open the page, then drop an `.epub` or `.pdf` file onto it or click **Choose a file**. The book is read entirely in your browser; nothing is uploaded. Your places, highlights, words and stats are kept in this browser too (or in the app).
+Open the page, then drop an `.epub` or `.pdf` file onto it or click **Choose a file**. The book is read entirely in your browser; nothing is uploaded, unless you choose to have Claude summarise a page (see [Summaries](#summaries)). Your places, highlights, words and stats are kept in this browser too (or in the app).
 
 - Book-like pages: one page, or two side by side when the window is wide enough (choose under **Aa**)
 - Pages flip over like a book's when you turn them or change chapter (no animation if your system is set to reduce motion)
@@ -19,6 +19,7 @@ Open the page, then drop an `.epub` or `.pdf` file onto it or click **Choose a f
 - **Backup and restore**: at the foot of the library, save your books, highlights, notes, handwriting, words, places and stats to one file, and load it on another device. See [Backups](#backups)
 - A dictionary: select a word (double-click, or press and hold on a touch screen) and its meaning shows on a card, with an example. It finds the word from other forms too ("went", "running", "mice", "gave up"), and links to Wiktionary for more
 - **Translate**: select a sentence or more, and its translation shows on a card; a word you select shows its translation under its meaning. Choose from more than 50 languages, among them Hindi, Kannada, Tamil, Telugu, Malayalam, Marathi, Bengali, Gujarati, Urdu, Arabic, Chinese, Japanese, Korean, Spanish, French and German. In the apps, translations are made on the device by Mozilla's open-source Firefox Translations: each language downloads once, then translates offline. See [Translation](#translation)
+- **AI summaries**: press the sparkle in the top bar for a summary of the page (or two) on screen, or select some text and press **Summarise**. Free on the device, by the browser's own AI, or by Claude with your own API key. Copy it, or save it with your notes. See [Summaries](#summaries)
 - **My words**: **Save word** on the card keeps a word with its meaning, its translation and the sentence it came from. The library's **My words** page lists them, and shows them as flashcards: a word you know comes back after 1, 3, 7, 14, 30, then 90 days
 - Hear a word or a translation with the speaker on the card, where the device has a voice for the language
 - **Read aloud**: press the headphones in the top bar, and the book is read to you from the page you're on, with the sentence and the word being said highlighted. The pages turn as it reads, and it carries on into the next chapter. Pause, skip a sentence back or on, change the speed (0.75× to 2×), or turn the page to have it read from there. Choose from 14 open-source voices (American and British English, women's and men's, from [Piper](https://github.com/rhasspy/piper)), each downloaded once and then read offline, or from your device's own voices where it has them. See [Reading aloud](#reading-aloud)
@@ -27,7 +28,7 @@ Open the page, then drop an `.epub` or `.pdf` file onto it or click **Choose a f
 - **Reading stats**: time read each day, your streak of days in a row, and time spent on each book. Press the page number at the bottom of the reader to see the time left in the chapter, then in the book; it's worked out from how fast you read
 - Turn pages with **←** / **→** (or **↑** / **↓**, **Page Up** / **Page Down**, **Space**), the mouse wheel or trackpad, a click in the page margin, or a swipe or tap on the page edge on a touch screen
 
-The page is a single `index.html`, plus the dictionary's files in `dictionary/`, the PDF reader, [pdf.js](https://mozilla.github.io/pdf.js/), in `pdfjs/`, the voice code for reading aloud in `speech/`, and the translation engine in `translate/`. You can also open it straight from disk, but then the dictionary and PDFs don't work (browsers don't let a page read files next to it). It needs a recent browser (Chrome/Edge 103+, Firefox 113+, Safari 16.4+). DRM-protected books can't be opened.
+The page is a single `index.html`, plus the dictionary's files in `dictionary/`, the PDF reader, [pdf.js](https://mozilla.github.io/pdf.js/), in `pdfjs/`, the voice code for reading aloud in `speech/`, the translation engine in `translate/`, and the code for summaries in `ai/`. You can also open it straight from disk, but then the dictionary, summaries and PDFs don't work (browsers don't let a page read files next to it). It needs a recent browser (Chrome/Edge 103+, Firefox 113+, Safari 16.4+). DRM-protected books can't be opened.
 
 ## Apps
 
@@ -88,7 +89,7 @@ It's kept with your highlights, in the browser or app, not in the PDF or EPUB fi
 
 ## Backups
 
-A backup is a `.zip`: your books' files, their covers, and `backup.json` with the rest (highlights, notes, handwriting, saved words, your place in each book, stats and settings). Voices and translation languages aren't in it; they can be downloaded again.
+A backup is a `.zip`: your books' files, their covers, and `backup.json` with the rest (highlights, notes, handwriting, saved words, your place in each book, stats and settings). Voices, translation languages and the models for summaries aren't in it; they can be downloaded again. Nor is your API key for Claude.
 
 Restoring adds what's in the backup to what's already there, and removes nothing. Of two places in the same book, the later one is kept. Settings are only restored into an empty library. A backup isn't encrypted, so anyone who has the file can read it.
 
@@ -117,6 +118,26 @@ Licences, in `speech/NOTICE`:
 - the eSpeak NG it contains: GNU GPL version 3 or later. Its source is at https://github.com/espeak-ng/espeak-ng
 
 To update them, change the `onnxruntime-web` or `phonemizer` version in `package.json`, run `npm install`, then `node scripts/copy-speech.mjs`.
+
+## Summaries
+
+The first time you ask for a summary, you choose what makes it. The name at the foot of the card changes it later.
+
+| | What you get | Where it runs | Cost |
+|---|---|---|---|
+| **Key sentences** | the two to five sentences that say the most, word for word | on the device, offline | free, after one download: 23 MB for books in English, 126 MB for other languages |
+| **This browser's AI** | a short summary | on the device, in browsers with the [Summarizer API](https://developer.chrome.com/docs/ai/summarizer-api) (Chrome and Edge on computers) | free; the browser may download its model first |
+| **Claude** | a short summary in its own words, in the book's language | online, at Anthropic | your own Anthropic account pays, usually a cent or two (US) a page |
+
+**Key sentences** are found by a small open model that turns each sentence into numbers standing for what it means. The reader picks the sentences closest to what the page as a whole is about, without repeating itself (`ai/sentences.js`). The models are [all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2) and [paraphrase-multilingual-MiniLM-L12-v2](https://huggingface.co/Xenova/paraphrase-multilingual-MiniLM-L12-v2), run by the ONNX Runtime Web that runs the voices.
+
+Why it picks sentences, and doesn't write them: seven open models that write summaries, and are small enough to try on a phone, were tried on pages of classic novels. Without a graphics chip, most took from half a minute to several minutes a page, and they often got wrong who did what. A sentence from the book can't be wrong about the book.
+
+**Claude** needs an API key from [your Anthropic account](https://platform.claude.com/keys/api-keys), and credit in it. The reader asks Claude Opus 5.6 (`CLAUDE_MODEL` in `index.html`), which Anthropic offers only to accounts that let it keep requests for 30 days. If Claude's safety checks turn a passage down by mistake, another Claude model is asked. What's sent is the text of the page or the selection, and nothing else: not the book's title, your notes or the file. The key is kept in the Android Keystore, the iPhone's Keychain or the desktop's own store for secrets. On the web it's in the browser's storage for this site, so don't save it on a computer you share.
+
+A summary can leave things out or get them wrong. Nothing is summarised until you ask.
+
+`node scripts/try-summaries.mjs` shows what the models pick on pages of public-domain books; the **Check the summaries** workflow runs it on GitHub. To update the libraries in `ai/` (listed in `ai/NOTICE`), follow the comment in `scripts/copy-ai.mjs`.
 
 ## Free books
 

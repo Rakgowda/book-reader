@@ -1,6 +1,6 @@
 // Tries the Android app on a running emulator, over the real internet: downloads a free book and
-// a voice, reads aloud with the screen off, and uses the lock screen's controls; opens books from
-// another app, zooms, writes with a pen, and saves and restores a backup.
+// a voice, reads aloud with the screen off, and uses the lock screen's controls; summarises a page;
+// opens books from another app, zooms, writes with a pen, and saves and restores a backup.
 //   node scripts/check-android.mjs app-debug.apk [folder for screenshots]
 // Given the Google Play version too, downloads the book, then installs that version over it, and
 // chooses a folder and files of books in Android's own picker.
@@ -125,12 +125,16 @@ if (!release) await part('The shelves', async () => {
   check('and back to the book', await until(OPEN));
 });
 
+// The free book that's open, or one of mine when that part wasn't run
+async function aBook() {
+  if (await run('return !!book')) return;
+  const mine = readFileSync(new URL('check-book.epub', import.meta.url)).toString('base64');
+  await run(`openFile(new File([Uint8Array.from(atob('${mine}'), c => c.charCodeAt(0))], 'check-book.epub'))`);
+  check('a book of my own opens', await until(OPEN), await run('return book?.title'));
+}
+
 if (!release) await part('Highlighting, the system’s voices and sharing', async () => {
-  if (!await run('return !!book')) {
-    const mine = readFileSync(new URL('check-book.epub', import.meta.url)).toString('base64');
-    await run(`openFile(new File([Uint8Array.from(atob('${mine}'), c => c.charCodeAt(0))], 'check-book.epub'))`);
-    check('a book of my own opens', await until(OPEN), await run('return book?.title'));
-  }
+  await aBook();
   await run(`for (let i = 0; i < 4; i++) { await goChapter(1); }`);
   await until('pendingTurns === 0 && copiesReady()');
   await run(`const { text } = textIn(main.doc.body), start = firstOnScreen().start, at = start + text.slice(start).search(/\\b[a-z]{5,}\\b/), word = text.slice(at).match(/^[a-z]+/)[0];
@@ -146,6 +150,42 @@ if (!release) await part('Highlighting, the system’s voices and sharing', asyn
   check('the share sheet opens', /Chooser|ResolverActivity/.test(shell('dumpsys activity activities | grep -i -E "ResumedActivity|topResumed"')));
   shell('input keyevent KEYCODE_BACK');
   await wait(1500);
+});
+
+if (!release) await part('Summaries', async () => {
+  await aBook();
+  for (let i = 0; i < 6 && await run('return wordsIn(textOnScreen()) < 100'); i++) { await run('turnPage(1)'); await until(OPEN); }
+  await run('hideDefinition(true); els.summaryBtn.click()');
+  check('it asks what to use', await until('els.summarisers.matches(":popover-open") && els.summariserList.children.length', 10));
+  await wait(600);
+  picture('summary-choose');
+  const pressed = Date.now();
+  await run('els.summariserList.querySelector(".voice-pick").click()');
+  check('the key sentences of a page', await until('summing?.done || els.summaryStatus.classList.contains("bad")', 120) && await run('return summing.done.split("\\n\\n").every(s => textOnScreen().replace(/\\s+/g, " ").includes(s))'),
+    await run('return [summing.done, els.summaryStatus.textContent]'));
+  await wait(400);
+  picture('summary');
+  let took = await run('const t = performance.now(); await summariseHere(textOnScreen()); return Math.round(performance.now() - t)');
+  console.log('      downloaded and picked in', Date.now() - pressed, 'ms; picked again in', took, 'ms');
+  // Claude, over the real internet, with a key that isn't one
+  await run('openSummarisers(true); els.summaryKeyInput.value = "sk-ant-made-up"; saveClaudeKey()');
+  check('Claude turns down a made-up key', await until('/doesn’t accept/.test(els.summaryKeyStatus.textContent)', 40), await run('return els.summaryKeyStatus.textContent'));
+  picture('summary-key');
+  await run('els.summarisers.hidePopover(); hideDefinition(true); await claudeKey.set("sk-ant-made-up")');
+  const kept = () => { try { return shell(`run-as ${APP} cat no_backup/claude-key`); } catch { return ''; } };
+  check('a key is kept, and can’t be read in its file', kept().length > 20 && !kept().includes('made-up'), kept().length);
+  await wait(1000);
+  shell(`am force-stop ${APP}`);
+  await wait(1000);
+  shell(`am start -W -n ${APP}/.MainActivity`);
+  await connect();
+  check('the book opens again', await until(OPEN, 40));
+  check('the key is still there', await run('return await claudeKey.get()') === 'sk-ant-made-up');
+  await run('await claudeKey.set("")');
+  check('and can be forgotten', !kept() && await run('return (await nativeApp("secret")).value') === '');
+  await run('els.summaryBtn.click()');
+  check('the model is still there too', await until('summing?.done', 30), await run('return els.summaryStatus.textContent'));
+  await run('hideDefinition(true)');
 });
 
 if (!release) await part('Reading aloud', async () => {

@@ -66,6 +66,7 @@ LISTEN
 UNDERSTAND
 • Select a word to see what it means, even offline
 • Translate a word or a passage into more than 50 languages
+• Get the key sentences of a page, or have Claude AI summarise it with your own Anthropic API key
 • Save words, and practise them with flashcards
 
 MAKE IT YOURS
@@ -79,7 +80,8 @@ MAKE IT YOURS
 PRIVATE
 • No account, no ads and no tracking
 • Your books and notes stay on your device
-• Voices and translation run on the device once they've been downloaded
+• Voices, translation and key sentences run on the device once they've been downloaded
+• Only if you choose Claude for summaries, the page you ask about is sent to Anthropic
 
 The books to download come from Project Gutenberg. This app isn't made by or affiliated with Project Gutenberg. Its books are out of copyright in the United States; if you're elsewhere, check the law where you are.
 
@@ -111,9 +113,23 @@ These answers describe the app as it is now. You're the one declaring them, so r
 | App access | All of it is available without special access |
 | Content rating | Category: all other app types. No violence, sexual content, bad language, drugs or gambling of its own. People can't talk to each other or share where they are. If it asks whether the app gives access to content that didn't come with it, say **yes**: it downloads classic books |
 | Target audience | 13 and over (tick 13–15, 16–17 and 18+). Including younger children brings in Google's Families rules |
-| Data safety | Does the app collect or share any of the required types of user data? **No** |
+| Data safety | Does the app collect or share any of the required types of user data? **Yes**, because of summaries by Claude. See below |
 | Advertising ID | No |
 | Government, financial, health, news | No to each |
+
+**Data safety**: Google counts data as collected when the app sends it off the phone, even to a service the person signed up for themselves, and even if you never see it. A page sent to Claude is that, so declare it:
+
+| It asks | Answer |
+|---|---|
+| Type of data | **Files and docs** (the text of the page being read) |
+| Collected or shared? | Collected. Google has an exception to *shared* for something the person asks for and expects; read it on the form, and tick **Shared** too if you think it doesn't fit |
+| Processed ephemerally? | No: Anthropic keeps requests for a time |
+| Required, or can people choose? | People can choose |
+| Purpose | App functionality |
+| Encrypted in transit? | Yes |
+| Can people ask for their data to be deleted? | No: you hold none of it |
+
+**AI-generated content**: Google wants apps that make content with AI to let people report it from inside the app. **Report a wrong or offensive summary**, in the list of what makes the summaries, opens a report on the app's GitHub page, in the browser. Google's rules are mostly about chatbots and picture makers, but if its reviewers want the report to stay inside the app, that still has to be built.
 
 **Foreground service permissions** needs a short video:
 
