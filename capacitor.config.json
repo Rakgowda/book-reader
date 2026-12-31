@@ -3,6 +3,7 @@
   "appName": "Book Reader",
   "webDir": "www",
   "backgroundColor": "#fcfcfa",
+  "loggingBehavior": "none",
   "plugins": {
     "CapacitorHttp": {
       "enabled": true

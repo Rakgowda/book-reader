@@ -174,7 +174,9 @@ if (!release) await part('Summaries', async () => {
   await run('els.summarisers.hidePopover(); hideDefinition(true); await claudeKey.set("sk-ant-made-up")');
   const kept = () => { try { return shell(`run-as ${APP} cat no_backup/claude-key`); } catch { return ''; } };
   check('a key is kept, and can’t be read in its file', kept().length > 20 && !kept().includes('made-up'), kept().length);
+  await run('claudeKey.value = null; await claudeKey.get()'); // read back too
   await wait(1000);
+  check('nor in Android’s log', !adb('logcat', '-d').includes('sk-ant-made-up')); // it was: Capacitor logs what's asked of plugins
   shell(`am force-stop ${APP}`);
   await wait(1000);
   shell(`am start -W -n ${APP}/.MainActivity`);
