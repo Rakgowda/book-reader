@@ -46,10 +46,9 @@ for (const arg of process.argv.slice(2)) {
       await ask({ type: 'load', model: weights, tokenizer, config, prefix });
       const lines = [`\n=== ${model}: ${mb.toFixed(0)} MB, tokenizer ${(JSON.stringify(tokenizer).length / 1e6).toFixed(1)} MB, loaded in ${((performance.now() - t) / 1000).toFixed(1)} s`];
       for (const { name, lang, text } of texts) {
-        const sentences = [...new Intl.Segmenter(lang, { granularity: 'sentence' }).segment(text)].map(s => s.segment.trim()).filter(Boolean);
         t = performance.now();
-        const { picks } = await ask({ type: 'pick', sentences });
-        lines.push(`\n--- ${name} [${((performance.now() - t) / 1000).toFixed(2)} s, ${picks.map(i => i + 1).join(', ')} of ${sentences.length}]`, ...picks.map(i => `• ${sentences[i]}`));
+        const { picks, of } = await ask({ type: 'pick', text, lang });
+        lines.push(`\n--- ${name} [${((performance.now() - t) / 1000).toFixed(2)} s, ${picks.length} of ${of}]`, ...picks.map(s => `• ${s}`));
       }
       return lines.join('\n');
     }, { model, prefix, texts });

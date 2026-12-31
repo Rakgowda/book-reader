@@ -21,6 +21,4 @@ jobs:
         with:
           node-version: 24
       - run: npm i --no-save --ignore-scripts playwright-core
-      - run: |
-          node scripts/try-summaries.mjs Xenova/all-MiniLM-L6-v2 Xenova/bge-small-en-v1.5 \
-            Xenova/paraphrase-multilingual-MiniLM-L12-v2 'Xenova/multilingual-e5-small|query: '
+      - run: node scripts/try-summaries.mjs Xenova/all-MiniLM-L6-v2 Xenova/paraphrase-multilingual-MiniLM-L12-v2

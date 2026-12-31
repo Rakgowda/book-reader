@@ -6,9 +6,10 @@
 // what the page is about as a whole are picked, each one saying something the others don't.
 //
 // Messages in:  { type: 'load', id, model: ArrayBuffer, tokenizer, config, prefix }
-//               { type: 'pick', id, sentences: [text, ...] }
-// Messages out: { type: 'loaded', id } · { type: 'picked', id, picks: [index, ...] } ·
+//               { type: 'pick', id, text, lang }
+// Messages out: { type: 'loaded', id } · { type: 'picked', id, picks: [sentence, ...], of: how many } ·
 //               { type: 'error', id, message }
+// In `text`, an empty line ends a paragraph.
 import * as ort from '../speech/ort/ort.wasm.min.js';
 import { Tokenizer } from './tokenizers.js';
 
@@ -39,8 +40,47 @@ async function handle(msg) {
     self.postMessage({ type: 'loaded', id: msg.id });
   } else if (msg.type === 'pick') {
     if (!model) throw new Error('No model loaded');
-    self.postMessage({ type: 'picked', id: msg.id, picks: pick(msg.sentences, await embed(msg.sentences)) });
+    const sentences = split(msg.text, msg.lang);
+    const picks = sentences.length > 2 ? pick(sentences, await embed(sentences)) : sentences.map((_, i) => i);
+    self.postMessage({ type: 'picked', id: msg.id, picks: picks.map(i => sentences[i]), of: sentences.length });
   }
+}
+
+/* ---------- Sentences ---------- */
+
+// The browser ends a sentence at every full stop, question mark and exclamation mark. Joined again
+// here: a title or an initial and the name after it ("Mr. Bennet"), and speech with the words
+// around it (“No room!” they cried), unless that makes it very long.
+const SHORT = /(?:^|[\s(“"'‘])(?:mr|mrs|ms|mme|mlle|dr|st|jr|sr|prof|rev|gen|capt|lt|col|sgt|mt|vs|etc|cf|no|vol|pp|fig|hr|fr|sra|srta|m|[a-z])\.$/i;
+const LONG = 60;
+
+export function split(text, lang) {
+  let segmenter;
+  try { segmenter = new Intl.Segmenter(lang || 'en', { granularity: 'sentence' }); } catch { segmenter = new Intl.Segmenter('en', { granularity: 'sentence' }); }
+  const out = [];
+  for (const paragraph of text.split(/\n\s*\n/)) {
+    const line = paragraph.replace(/\s+/g, ' ').trim();
+    let open = '';
+    for (const { segment } of segmenter.segment(line)) {
+      const before = open && open.trimEnd();
+      const goesOn = before && (SHORT.test(before) || (wordsIn(before + segment) <= LONG && (inSpeech(before) || /^[^\p{L}\p{N}]*\p{Ll}/u.test(segment))));
+      if (open && !goesOn) { out.push(before); open = ''; }
+      open += segment;
+    }
+    if (open.trim()) out.push(open.trim());
+  }
+  return out.filter(s => /\p{L}/u.test(s));
+}
+
+// Whether it stops before the speech in it does. German and other languages write „speech“ or
+// »speech«, English “speech” and French «speech».
+function inSpeech(text) {
+  const angle = text.match(/[«»]/)?.[0];
+  for (const [opens, closes] of [text.includes('„') ? ['„', /[“”]/] : ['“', /”/], angle === '»' ? ['»', /«/] : ['«', /»/]]) {
+    const last = text.lastIndexOf(opens);
+    if (last >= 0 && !closes.test(text.slice(last))) return true;
+  }
+  return (text.match(/"/g) || []).length % 2 === 1;
 }
 
 /* ---------- What each sentence means ---------- */
@@ -86,7 +126,7 @@ const alike = (a, b) => { let sum = 0; for (let i = 0; i < a.length; i++) sum +=
 const wordsIn = text => (text.match(/[\p{L}\p{N}]+/gu) || []).length
   + Math.floor((text.match(/[\p{scx=Han}\p{scx=Hira}\p{scx=Kana}\p{scx=Thai}]/gu) || []).length / 2);
 // How much of it is someone speaking.
-const speech = text => (text.match(/[“„«"][^”“»"]*(?:[”“»"]|$)/gu) || []).join('').length / text.length;
+const speech = text => (text.match(/“[^”]*(?:”|$)|„[^“”]*(?:[“”]|$)|«[^»]*(?:»|$)|»[^«]*(?:«|$)|"[^"]*(?:"|$)/gu) || []).join('').length / text.length;
 
 // The picks, in the order they come in the text: about a fifth of it, two to five sentences.
 export function pick(sentences, meanings) {
