@@ -1,6 +1,7 @@
 // Tries models at finding the key sentences of a book's pages, in Chrome, with the reader's own
-// code (ai/sentences.js) and public-domain books from Project Gutenberg, to choose one or check it:
-//   node scripts/try-summaries.mjs <model on Hugging Face>[|<text put before a sentence>] ...
+// code (ai/sentences.js) and public-domain books from Project Gutenberg:
+//   node scripts/try-summaries.mjs                      the ones the reader downloads
+//   node scripts/try-summaries.mjs <model>[@<commit>]   others on Hugging Face
 // Needs `npm i --no-save playwright-core` first.
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -28,13 +29,17 @@ const server = createServer((req, res) => {
 }).listen(8123);
 
 const browser = await chromium.launch({ channel: 'chrome' });
-for (const arg of process.argv.slice(2)) {
-  const [model, prefix = ''] = arg.split('|');
+const used = [...readFileSync(new URL('index.html', root), 'utf8').matchAll(/huggingface\.co\/(Xenova\/[\w.-]+)\/resolve\/([\w@]+)\//g)].map(([, model, commit]) => `${model}@${commit}`);
+let failed = 0;
+for (const arg of process.argv.length > 2 ? process.argv.slice(2) : used) {
+  const [model, commit = 'main'] = arg.split('@');
+  const about = await (await fetch(`https://huggingface.co/api/models/${model}`)).json();
+  console.log(`\n${model} · licence ${about.cardData?.license} · based on ${about.cardData?.base_model} · latest commit ${about.sha}`);
   const page = await browser.newPage();
   await page.goto('http://127.0.0.1:8123/');
   try {
-    const out = await page.evaluate(async ({ model, prefix, texts }) => {
-      const from = `https://huggingface.co/${model}/resolve/main/`, get = async name => { const r = await fetch(from + name); if (!r.ok) throw new Error(`${name}: ${r.status}`); return r; };
+    const out = await page.evaluate(async ({ model, commit, texts }) => {
+      const from = `https://huggingface.co/${model}/resolve/${commit}/`, get = async name => { const r = await fetch(from + name); if (!r.ok) throw new Error(`${name}: ${r.status}`); return r; };
       const [weights, tokenizer, config] = [await (await get('onnx/model_quantized.onnx')).arrayBuffer(), await (await get('tokenizer.json')).json(), await (await get('tokenizer_config.json')).json()];
       const mb = weights.byteLength / 1e6, worker = new Worker('/ai/sentences.js', { type: 'module' });
       const ask = msg => new Promise((resolve, reject) => {
@@ -43,7 +48,7 @@ for (const arg of process.argv.slice(2)) {
         worker.postMessage(msg);
       });
       let t = performance.now();
-      await ask({ type: 'load', model: weights, tokenizer, config, prefix });
+      await ask({ type: 'load', model: weights, tokenizer, config });
       const lines = [`\n=== ${model}: ${mb.toFixed(0)} MB, tokenizer ${(JSON.stringify(tokenizer).length / 1e6).toFixed(1)} MB, loaded in ${((performance.now() - t) / 1000).toFixed(1)} s`];
       for (const { name, lang, text } of texts) {
         t = performance.now();
@@ -51,10 +56,11 @@ for (const arg of process.argv.slice(2)) {
         lines.push(`\n--- ${name} [${((performance.now() - t) / 1000).toFixed(2)} s, ${picks.length} of ${of}]`, ...picks.map(s => `• ${s}`));
       }
       return lines.join('\n');
-    }, { model, prefix, texts });
+    }, { model, commit, texts });
     console.log(out);
-  } catch (err) { console.log(`\n=== ${model} failed:`, String(err.message).slice(0, 500)); }
+  } catch (err) { failed++; console.log(`\n=== ${model} failed:`, String(err.message).slice(0, 500)); }
   await page.close();
 }
 await browser.close();
 server.close();
+process.exitCode = failed || !(process.argv.length > 2 || used.length) ? 1 : 0;

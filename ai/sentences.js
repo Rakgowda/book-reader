@@ -5,7 +5,7 @@
 // (an "embedding"); it's run with ONNX Runtime Web, as the voices are. The sentences closest to
 // what the page is about as a whole are picked, each one saying something the others don't.
 //
-// Messages in:  { type: 'load', id, model: ArrayBuffer, tokenizer, config, prefix }
+// Messages in:  { type: 'load', id, model: ArrayBuffer, tokenizer, config }
 //               { type: 'pick', id, text, lang }
 // Messages out: { type: 'loaded', id } · { type: 'picked', id, picks: [sentence, ...], of: how many } ·
 //               { type: 'error', id, message }
@@ -23,7 +23,7 @@ ort.env.logLevel = 'error';
 const MAX_TOKENS = 128; // of a sentence; the rest of a longer one isn't looked at
 const BATCH = 8;
 
-let model = null; // { session, tokenizer, prefix }
+let model = null; // { session, tokenizer }
 let queue = Promise.resolve();
 
 self.onmessage = ({ data }) => {
@@ -36,7 +36,7 @@ async function handle(msg) {
   if (msg.type === 'load') {
     const session = await ort.InferenceSession.create(new Uint8Array(msg.model), { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
     await model?.session.release().catch(() => {});
-    model = { session, tokenizer: new Tokenizer(msg.tokenizer, msg.config), prefix: msg.prefix || '' };
+    model = { session, tokenizer: new Tokenizer(msg.tokenizer, msg.config) };
     self.postMessage({ type: 'loaded', id: msg.id });
   } else if (msg.type === 'pick') {
     if (!model) throw new Error('No model loaded');
@@ -86,8 +86,8 @@ function inSpeech(text) {
 /* ---------- What each sentence means ---------- */
 
 async function embed(sentences) {
-  const { session, tokenizer, prefix } = model;
-  const ids = sentences.map(text => tokenizer.encode(prefix + text, { truncation: true, max_length: MAX_TOKENS }).ids);
+  const { session, tokenizer } = model;
+  const ids = sentences.map(text => tokenizer.encode(text, { truncation: true, max_length: MAX_TOKENS }).ids);
   const order = ids.map((_, i) => i).sort((a, b) => ids[a].length - ids[b].length); // like lengths together
   const out = new Array(sentences.length);
   for (let at = 0; at < order.length; at += BATCH) {
