@@ -3839,7 +3839,7 @@ function pageUnder(x) {
 function addPoint(e) {
   const { points } = stroke, x = e.clientX, y = e.clientY, n = points.length;
   // Fingers and mice don't say how hard they press; some pens don't either.
-  const pressure = stroke.pressed && e.pressure > 0 ? Math.round(Math.min(1, e.pressure) * 100) : 50;
+  const pressure = e.type === 'pointerup' && n ? points[n - 1] : stroke.pressed && e.pressure > 0 ? Math.round(Math.min(1, e.pressure) * 100) : 50;
   if (n && Math.hypot(x - points[n - 3], y - points[n - 2]) < .7 / zoom.scale) { points[n - 1] = Math.max(points[n - 1], pressure); return; }
   points.push(x, y, pressure);
 }
@@ -3885,6 +3885,10 @@ function onInkUp(e) {
   if (e.pointerType === 'pen') penAt = performance.now();
   if (!stroke || e.pointerId !== stroke.id) return;
   if (e.type === 'pointercancel' && stroke.kind === 'touch') { dropStroke(); return; }
+  if (e.type === 'pointerup' && !stroke.waiting) { // lifted quickly, it's further on than when it last moved
+    addPoint(e);
+    if (stroke.tool === 'eraser') eraseAlong();
+  }
   const done = endStroke();
   if (done.waiting) { if (!done.held) penTap(done); return; }
   if (done.tool === 'eraser') { finishErasing(done); return; }
