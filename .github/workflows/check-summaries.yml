@@ -1,0 +1,38 @@
+# Tries open models at summarising pages of public-domain books, in Chrome, over the real
+# internet (scripts/try-summaries.mjs). The summaries are in the run's log.
+name: Check the summaries
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/sleepy-pascal-1e2pbl]
+    paths: [scripts/try-summaries.mjs, .github/workflows/check-summaries.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  summaries:
+    name: ${{ matrix.model }}
+    strategy:
+      fail-fast: false
+      matrix:
+        model:
+          - Xenova/distilbart-cnn-6-6 q8
+          - Xenova/distilbart-cnn-12-6 q8
+          - LiquidAI/LFM2.5-350M-ONNX q4 q8
+          - onnx-community/granite-4.0-350m-ONNX-web q4 q8
+          - HuggingFaceTB/SmolLM2-360M-Instruct q4 q8
+          - onnx-community/Qwen2.5-0.5B-Instruct q4 q8
+          - onnx-community/Qwen3-0.6B-ONNX q4 q8
+          - onnx-community/gemma-3-270m-it-ONNX q4 q8
+          - onnx-community/Qwen3.5-0.8B-ONNX q4
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm i --no-save --ignore-scripts @huggingface/transformers@4.4.0 esbuild@0.28.2 playwright-core && node node_modules/esbuild/install.js
+      - run: mkdir -p /tmp/try && node scripts/try-summaries.mjs ${{ matrix.model }}
