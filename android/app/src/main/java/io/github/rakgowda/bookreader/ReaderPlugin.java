@@ -299,6 +299,7 @@ public class ReaderPlugin extends Plugin {
     private final List<JSObject> handed = new ArrayList<>(); // copied, and not yet fetched by the page
     private int handedFailed;
     private int copying;
+    private boolean asked;
 
     // Called with the intent that started the app, and with each one while it's open.
     @Override
@@ -326,6 +327,7 @@ public class ReaderPlugin extends Plugin {
                 else handed.add(copy);
                 copying--;
                 handed.notifyAll();
+                if (!asked) return; // the page is still loading, and asks when it has
             }
             bridge.triggerWindowJSEvent("readerHanded", "{}");
         }).start();
@@ -378,6 +380,7 @@ public class ReaderPlugin extends Plugin {
         JSArray files = new JSArray();
         int failed;
         synchronized (handed) {
+            asked = true;
             try {
                 while (copying > 0) handed.wait(); // one is on its way
             } catch (InterruptedException e) {

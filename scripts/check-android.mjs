@@ -5,6 +5,7 @@
 // Given the Google Play version too, downloads the book, then installs that version over it, and
 // chooses a folder and files of books in Android's own picker.
 //   node scripts/check-android.mjs app-debug.apk [folder for screenshots] app-release.apk
+// With PARTS set to a pattern, only the parts it matches are run: PARTS="pen|backup" node …
 // The release APK has to be made with "webContentsDebuggingEnabled" on, to reach its page.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +15,7 @@ const [apk, out = 'android-check', release] = process.argv.slice(2);
 const APP = 'io.github.rakgowda.bookreader';
 mkdirSync(out, { recursive: true });
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-const adb = (...args) => execFileSync('adb', args, { maxBuffer: 1 << 28 }).toString();
+const adb = (...args) => execFileSync('adb', args, { maxBuffer: 1 << 28, timeout: 180000 }).toString();
 const shell = command => adb('shell', command);
 const picture = name => writeFileSync(path.join(out, name + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 28 }));
 
@@ -52,7 +53,10 @@ async function connect() {
 }
 const send = (method, params = {}) => new Promise((resolve, reject) => {
   if (socket.readyState !== WebSocket.OPEN) throw new Error('The app went away');
-  calls.set(++lastId, { resolve, reject });
+  const id = ++lastId;
+  calls.set(id, { resolve, reject });
+  // Behind another app for long, Android freezes it.
+  setTimeout(() => { if (calls.delete(id)) reject(new Error(`No answer in a minute to ${JSON.stringify(params).slice(0, 200)}`)); }, 60000).unref();
   socket.send(JSON.stringify({ id: lastId, method, params }));
 });
 // What Android says about the app being closed or crashing
@@ -71,7 +75,9 @@ async function until(condition, seconds = 30) {
 /* ----- The checks ----- */
 
 // One part going wrong doesn't keep the others from running.
+const only = process.env.PARTS && new RegExp(process.env.PARTS, 'i');
 async function part(name, checks) {
+  if (only && name !== 'The app' && !only.test(name)) return;
   console.log(`\n${name}`);
   try { await checks(); } catch (err) { check(`${name}: finished`, false, String(err.stack || err).slice(0, 600)); picture(`stopped-${name.replace(/\W+/g, '-')}`); }
 }
@@ -290,6 +296,28 @@ if (!release) await part('Books from other apps', async () => {
 });
 
 const ratio = () => run('return devicePixelRatio');
+
+// Two fingers moving apart, on the emulator's own touch screen: `adb shell input` only has one.
+function pinch(x, y, from, to) {
+  const screens = shell('su 0 getevent -pl').split(/add device \d+: /).filter(text => /ABS_MT_POSITION_X/.test(text));
+  const about = screens.find(text => /multi_touch_1"/.test(text)) || screens[0]; // the others are for more displays
+  if (!about) throw new Error('The emulator has no touch screen');
+  const device = about.split('\n')[0].trim();
+  const most = axis => Number(about.match(new RegExp(`ABS_MT_POSITION_${axis}.*?max (\\d+)`))[1]);
+  const [width, height] = shell('wm size').match(/(\d+)x(\d+)/).slice(1).map(Number);
+  const lines = [], put = (type, code, value) => lines.push(`sendevent ${device} ${type} ${code} ${Math.round(value)}`);
+  const place = apart => { for (const slot of [0, 1]) { put(3, 47, slot); put(3, 53, (x + (slot ? apart : -apart)) / width * most('X')); put(3, 54, y / height * most('Y')); } };
+  for (const slot of [0, 1]) { put(3, 47, slot); put(3, 57, slot + 1); put(3, 53, (x + (slot ? from : -from)) / width * most('X')); put(3, 54, y / height * most('Y')); put(3, 58, 50); }
+  put(1, 330, 1);
+  put(0, 0, 0);
+  for (let i = 1; i <= 12; i++) { place(from + (to - from) * i / 12); put(0, 0, 0); }
+  for (const slot of [0, 1]) { put(3, 47, slot); put(3, 57, -1); }
+  put(1, 330, 0);
+  put(0, 0, 0);
+  writeFileSync(path.join(out, 'pinch.sh'), lines.join('\n') + '\n');
+  adb('push', path.join(out, 'pinch.sh'), '/data/local/tmp/pinch.sh');
+  shell('su 0 sh /data/local/tmp/pinch.sh');
+}
 // A place on the page, as fractions of it, in the screen's pixels
 async function spot(x, y) {
   const [left, top, width, height] = await run('const r = els.flip.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]'), scale = await ratio();
@@ -305,12 +333,11 @@ if (!release) await part('Zooming, and keeping the page', async () => {
   await wait(800);
   check('the page is kept through the library', await run('return currentPage === 1 && main.doc.scrollingElement.scrollLeft > 0'), await run('return [currentPage, main.doc.scrollingElement.scrollLeft]'));
   const [x, y] = await run('const r = els.flip.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * .3]');
-  const touch = (type, ...points) => send('Input.dispatchTouchEvent', { type, touchPoints: points.map((px, id) => ({ x: px, y, id })) });
-  await touch('touchStart', x - 40, x + 40);
-  for (let i = 1; i <= 10; i++) { await touch('touchMove', x - 40 - 6 * i, x + 40 + 6 * i); await wait(30); }
-  await touch('touchEnd');
+  await run('window.seen = []; for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) main.doc.addEventListener(type, e => seen.push([type, e.touches.length, e.cancelable, ...[...e.touches].map(t => Math.round(t.clientX))].join(" ")), true)');
+  const scale = await ratio();
+  pinch(x * scale, y * scale, 60 * scale, 150 * scale);
   await wait(1500);
-  check('a pinch zooms in', await run('return zoom.scale > 1.8'), await run('return zoom.scale'));
+  check('a pinch zooms in', await run('return zoom.scale > 1.8'), await run('return { zoom, page: [visualViewport.scale, innerWidth], seen: [seen.length, ...seen.slice(0, 5), ...seen.slice(-3)] }'));
   picture('zoomed');
   await run('setZoom(1, 0, 0)');
   await run('document.querySelector("[name=crop][value=crop]").click()');
@@ -320,14 +347,16 @@ if (!release) await part('Zooming, and keeping the page', async () => {
 });
 
 if (!release) await part('Writing with a pen', async () => {
-  await run('window.pens = []; main.doc.addEventListener("pointerdown", e => pens.push([e.pointerType, Math.round(e.clientX), Math.round(e.clientY), e.pressure]), true)');
+  await run('window.pens = []; for (const type of ["pointerdown", "pointerup"]) main.doc.addEventListener(type, e => pens.push([e.pointerType, Math.round(e.clientX), Math.round(e.clientY), e.pressure]), true)');
   const [x0, y0] = await spot(.25, .5), [x1, y1] = await spot(.6, .55), page = await run('return currentPage');
   shell(`input stylus swipe ${x0} ${y0} ${x1} ${y1} 600`);
   await wait(700);
   check('Android’s pen is a pen to the page', await run('return pens[0]?.[0] === "pen"'), await run('return pens'));
   check('it writes', await run('return ink.list.length === 1 && ink.list[0].strokes[0].points.length > 6'), await run('return ink.list.map(i => i.strokes.map(s => s.points.length / 3))'));
-  const drawn = await run('const r = main.ink.get(ink.list[0].id).querySelector("g").getBoundingClientRect(), f = frame.getBoundingClientRect(); return [f.left + r.left, f.top + r.top, f.left + r.right, f.top + r.bottom].map(v => Math.round(v * devicePixelRatio))');
-  check('where it was put', Math.abs(drawn[0] - x0) < 40 && Math.abs(drawn[1] - y0) < 40 && Math.abs(drawn[2] - x1) < 40, [[x0, y0, x1, y1], drawn]);
+  const { drawn, down, up, more } = await run(`const box = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
+    const svg = main.ink.get(ink.list[0].id), full = svg.parentNode;
+    return { drawn: box(svg.querySelector('g')), down: pens[0].slice(1, 3), up: pens[1].slice(1, 3), more: { svg: box(svg), full: box(full), sheet: box(full.parentNode), points: ink.list[0].strokes[0].points.slice(0, 3), zoom, viewBox: svg.getAttribute('viewBox') } }`);
+  check('where it was put', [...down, ...up].every((v, i) => Math.abs(v - drawn[i]) < 12), { drawn, down, up, more });
   check('and doesn’t turn the page', await run('return currentPage') === page && await run('return penOpen'));
   picture('pen');
   await wait(600);
@@ -367,7 +396,15 @@ if (!release) await part('A backup, and restoring it', async () => {
   picture('first-start');
   check('there’s nothing in it', (await summary()).books.length === 0);
   await run('$("restore-first").click()');
+  await wait(2500);
+  picture('restore-picker');
   await tap(/^Book Reader backup/);
+  await wait(1500);
+  const front = () => shell('dumpsys activity activities | grep -i -E "topResumed"').trim();
+  if (!front().includes(APP)) {
+    console.log('      still choosing:', front(), screen().map(n => `${n.text || n.about} ${n.x},${n.y}`).filter(line => /^\S/.test(line)).join(' | ').slice(0, 1500));
+    await tap(/^Book Reader backup/);
+  }
   check('it’s read', await until('/has \\d+ books?/.test(els.backupText.textContent)', 30), await run('return els.backupText.textContent'));
   await run('els.backupMain.click()');
   check('it’s restored', await until('/^Restored/.test(els.backupText.textContent)', 60), await run('return els.backupText.textContent'));

@@ -7616,6 +7616,7 @@ for (const tab of els.homeTabs) tab.addEventListener('click', () => openHomeTab(
 els.freeFirst.addEventListener('click', () => openHomeTab('free'));
 els.where.addEventListener('click', nextWhere);
 $('backup-btn').addEventListener('click', () => { if (!backingUp) backupHome(); openBackup(); });
+if (androidApp) els.backupInput.accept = ''; // its picker greys out a backup whose type an online drive has forgotten
 $('restore-first').addEventListener('click', () => els.backupInput.click());
 els.backupInput.addEventListener('change', () => { chooseBackup(els.backupInput.files[0]); els.backupInput.value = ''; });
 for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, active, { passive: true });

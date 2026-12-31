@@ -5,6 +5,9 @@ name: Check the Android app
 
 on:
   workflow_dispatch:
+    inputs:
+      parts:
+        description: Only the parts matching this pattern, such as "pen|backup"
 
 permissions:
   contents: read
@@ -66,7 +69,9 @@ jobs:
             sleep 3
           done
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-      - run: node scripts/check-android.mjs android/app/build/outputs/apk/debug/app-debug.apk android-check ${{ matrix.app == 'The Google Play version' && 'android/app/build/outputs/apk/release/app-release.apk' || '' }}
+      - env:
+          PARTS: ${{ inputs.parts }}
+        run: node scripts/check-android.mjs android/app/build/outputs/apk/debug/app-debug.apk android-check ${{ matrix.app == 'The Google Play version' && 'android/app/build/outputs/apk/release/app-release.apk' || '' }}
       - name: Is the emulator still running?
         if: failure()
         run: |
