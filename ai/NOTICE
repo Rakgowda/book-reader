@@ -1,0 +1,13 @@
+The code behind the reader's AI summaries:
+
+sentences.js        this app's own code: finds a page's key sentences with a small open model, on
+                    the device. The model runs on ONNX Runtime Web, in speech/ort.
+tokenizers.js       Hugging Face's Tokenizers.js 0.3.0, Apache-2.0 (tokenizers-LICENSE)
+                    https://github.com/huggingface/tokenizers.js
+claude.js           Anthropic's TypeScript SDK 1.25.0, Apache-2.0 (claude-LICENSE)
+                    https://github.com/anthropics/anthropic-sdk-typescript
+
+The models aren't in this folder: they're downloaded from https://huggingface.co when you choose
+key sentences. Both are Apache-2.0: all-MiniLM-L6-v2 for books in English and
+paraphrase-multilingual-MiniLM-L12-v2 for the others, by Sentence Transformers, in the ONNX form
+made by Xenova.

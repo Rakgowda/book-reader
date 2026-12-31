@@ -1,12 +1,12 @@
-# Tries the open models that find a page's key sentences on public-domain books, in Chrome, over
-# the real internet (scripts/try-summaries.mjs). What they pick is in the run's log.
+# Tries the open models that find a page's key sentences, as the reader downloads them, on
+# public-domain books, in Chrome (scripts/try-summaries.mjs). What they pick is in the run's log.
 name: Check the summaries
 
 on:
   workflow_dispatch:
   push:
     branches: [claude/sleepy-pascal-1e2pbl]
-    paths: [scripts/try-summaries.mjs, ai/sentences.js, .github/workflows/check-summaries.yml]
+    paths: [scripts/try-summaries.mjs, "ai/**", .github/workflows/check-summaries.yml]
 
 permissions:
   contents: read
@@ -21,4 +21,4 @@ jobs:
         with:
           node-version: 24
       - run: npm i --no-save --ignore-scripts playwright-core
-      - run: node scripts/try-summaries.mjs Xenova/all-MiniLM-L6-v2 Xenova/paraphrase-multilingual-MiniLM-L12-v2
+      - run: node scripts/try-summaries.mjs

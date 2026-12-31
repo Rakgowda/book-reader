@@ -27,6 +27,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.security.GeneralSecurityException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -34,8 +35,8 @@ import java.util.Locale;
 /**
  * What the reader's page can't do in Android's web view by itself: show what's being read aloud on
  * the lock screen and keep reading with the screen off (see ReadingService), say a word with the
- * system's voices, share text with another app, save a file where you choose, and take the books
- * opened from other apps.
+ * system's voices, share text with another app, save a file where you choose, take the books
+ * opened from other apps, and keep a secret (the API key for Claude).
  */
 @CapacitorPlugin(name = "Reader")
 public class ReaderPlugin extends Plugin {
@@ -400,6 +401,20 @@ public class ReaderPlugin extends Plugin {
         File copy = new File(call.getString("path", ""));
         if (new File(getContext().getCacheDir(), "handed").equals(copy.getParentFile())) copy.delete();
         call.resolve();
+    }
+
+    /* ----- The API key for Claude (see Secret) ----- */
+
+    /** Keeps `value` when it's given ("" forgets it); either way, gives back what's kept. */
+    @PluginMethod
+    public void secret(PluginCall call) {
+        try {
+            String value = call.getString("value");
+            if (value != null) Secret.write(getContext(), value);
+            call.resolve(new JSObject().put("value", Secret.read(getContext())));
+        } catch (IOException | GeneralSecurityException | RuntimeException e) {
+            call.reject("The key couldn't be kept on this device", e);
+        }
     }
 
     @Override

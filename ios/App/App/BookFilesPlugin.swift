@@ -1,5 +1,6 @@
 import Capacitor
 import Foundation
+import Security
 
 /// Finds the EPUB and PDF files for the reader's library. An iPhone app can only see its own
 /// files, so these are the books in its Documents folder, which the Files app shows under
@@ -14,7 +15,8 @@ public class BookFilesPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "requestAccess", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "scan", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "handed", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "handedRead", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "handedRead", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "secret", returnType: CAPPluginReturnPromise)
     ]
 
     private static let maxFiles = 5000
@@ -36,6 +38,15 @@ public class BookFilesPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func handedRead(_ call: CAPPluginCall) {
         HandedBooks.shared.remove(path: call.getString("path") ?? "")
         call.resolve()
+    }
+
+    /// The API key for Claude. Keeps `value` when it's given ("" forgets it); either way, gives back what's kept.
+    @objc func secret(_ call: CAPPluginCall) {
+        if let value = call.getString("value"), !Secret.write(value) {
+            call.reject("The key couldn't be kept on this device")
+            return
+        }
+        call.resolve(["value": Secret.read()])
     }
 
     @objc func access(_ call: CAPPluginCall) {
@@ -131,6 +142,34 @@ final class HandedBooks {
         let copy = URL(fileURLWithPath: path).standardizedFileURL
         guard let folder = folder, copy.deletingLastPathComponent().path == folder.standardizedFileURL.path else { return }
         try? FileManager.default.removeItem(at: copy)
+    }
+}
+
+/// The reader's API key for Claude, in the system's keychain: on this device only, so it isn't in
+/// iCloud or in backups.
+enum Secret {
+    private static let item: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "io.github.rakgowda.bookreader",
+        kSecAttrAccount as String: "claude-key"
+    ]
+
+    static func read() -> String {
+        var query = item
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var found: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return "" }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    static func write(_ value: String) -> Bool {
+        let removed = SecItemDelete(item as CFDictionary)
+        if value.isEmpty { return removed == errSecSuccess || removed == errSecItemNotFound }
+        var new = item
+        new[kSecValueData as String] = Data(value.utf8)
+        new[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        return SecItemAdd(new as CFDictionary, nil) == errSecSuccess
     }
 }
 

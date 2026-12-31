@@ -2,7 +2,7 @@
 // Books opened from the system (double-clicked, "Open with", dropped on the app icon)
 // or from File > Open are read here and handed to the page, and the library's scan looks
 // through your home folder for books.
-const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, protocol, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, net, protocol, safeStorage, session, shell } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -10,7 +10,7 @@ const { pathToFileURL } = require('node:url');
 const ROOT = path.join(__dirname, '..');
 const PAGE = 'app://reader/index.html';
 const SITE = 'https://rakgowda.github.io/book-reader/';
-const SERVED = /^\/(index\.html|books\/catalog\.bin|dictionary\/[a-z_]\.json|(pdfjs|speech|translate)\/[\w.-]+(\/[\w.-]+)?)$/;
+const SERVED = /^\/(index\.html|books\/catalog\.bin|dictionary\/[a-z_]\.json|(ai|pdfjs|speech|translate)\/[\w.-]+(\/[\w.-]+)?)$/;
 // Mozilla's translation models. Its server lets only Mozilla's own pages download them, but the
 // app is no web page, so it lets the reader page download them too.
 const MOZILLA_MODELS = 'https://storage.googleapis.com/moz-fx-translations-data--303e-prod-translations-data/*';
@@ -48,6 +48,28 @@ async function chooseBook() {
     filters: [{ name: 'Books', extensions: ['epub', 'pdf'] }],
   });
   if (!canceled && filePaths[0]) sendBook(filePaths[0]);
+}
+
+// The reader's API key for Claude, encrypted by the system's own store for secrets where there is
+// one (some Linux desktops have none: then it's a file only you can read).
+const secretFile = () => path.join(app.getPath('userData'), 'claude-key');
+
+async function readSecret() {
+  try {
+    const { hidden, value } = JSON.parse(await fs.readFile(secretFile(), 'utf8'));
+    return hidden ? (await safeStorage.decryptStringAsync(Buffer.from(value, 'base64'))).result : value;
+  } catch (err) {
+    if (err.code !== 'ENOENT') console.warn('The key couldn’t be read', err.message);
+    return '';
+  }
+}
+
+async function keepSecret(value) {
+  if (!value) { await fs.rm(secretFile(), { force: true }); return; }
+  const hidden = await safeStorage.isAsyncEncryptionAvailable();
+  const kept = hidden ? (await safeStorage.encryptStringAsync(value)).toString('base64') : value;
+  await fs.rm(secretFile(), { force: true }); // so that the new file has this mode
+  await fs.writeFile(secretFile(), JSON.stringify({ hidden, value: kept }), { mode: 0o600 });
 }
 
 // The books in your home folder and the folders in it, skipping hidden folders and apps' own.
@@ -168,6 +190,11 @@ if (!app.requestSingleInstanceLock()) {
     return { name: path.basename(file), data: await fs.readFile(file) };
   });
 
+  ipcMain.handle('secret', (event, value) => {
+    if (event.sender !== win?.webContents || !(value === undefined || typeof value === 'string')) throw new Error('Not allowed.');
+    return value === undefined ? readSecret() : keepSecret(value);
+  });
+
   ipcMain.handle('page-ready', event => {
     if (event.sender !== win?.webContents) return 0;
     pageReady = true;
@@ -181,7 +208,7 @@ if (!app.requestSingleInstanceLock()) {
       const headers = Object.fromEntries(Object.entries(details.responseHeaders || {}).filter(([name]) => name.toLowerCase() !== 'access-control-allow-origin'));
       callback({ responseHeaders: { ...headers, 'Access-Control-Allow-Origin': ['app://reader'] } });
     });
-    // The page, the list of free books, the dictionary's files, the PDF reader's and the voice and translation code;
+    // The page, the list of free books, the dictionary's files, the PDF reader's and the voice, translation and AI code;
     // nothing else of the app is served.
     protocol.handle('app', async request => {
       const { host, pathname } = new URL(request.url);

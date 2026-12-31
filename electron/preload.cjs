@@ -13,4 +13,6 @@ contextBridge.exposeInMainWorld('readerHost', {
   scanBooks: () => ipcRenderer.invoke('scan-books'),
   // A book's file, by its path: { name, data }.
   readBook: file => ipcRenderer.invoke('read-book', file),
+  // Your API key for Claude: with no value, resolves to the one kept; with one, keeps it ('' forgets it).
+  secret: value => ipcRenderer.invoke('secret', value),
 });

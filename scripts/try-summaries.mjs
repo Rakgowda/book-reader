@@ -33,8 +33,9 @@ const used = [...readFileSync(new URL('index.html', root), 'utf8').matchAll(/hug
 let failed = 0;
 for (const arg of process.argv.length > 2 ? process.argv.slice(2) : used) {
   const [model, commit = 'main'] = arg.split('@');
-  const about = await (await fetch(`https://huggingface.co/api/models/${model}`)).json();
-  console.log(`\n${model} · licence ${about.cardData?.license} · based on ${about.cardData?.base_model} · latest commit ${about.sha}`);
+  const about = async name => (await fetch(`https://huggingface.co/api/models/${name}`)).json();
+  const { cardData, sha } = await about(model), base = cardData?.base_model;
+  console.log(`\n${model} · licence ${cardData?.license} · latest commit ${sha}${base ? ` · based on ${base}, licence ${(await about(base)).cardData?.license}` : ''}`);
   const page = await browser.newPage();
   await page.goto('http://127.0.0.1:8123/');
   try {
@@ -60,6 +61,18 @@ for (const arg of process.argv.length > 2 ? process.argv.slice(2) : used) {
     console.log(out);
   } catch (err) { failed++; console.log(`\n=== ${model} failed:`, String(err.message).slice(0, 500)); }
   await page.close();
+}
+// Claude: the page can ask it, and it turns down a key that isn't one.
+if (process.argv.length <= 2) {
+  const page = await browser.newPage();
+  await page.goto('http://127.0.0.1:8123/');
+  const said = await page.evaluate(async () => {
+    const { default: Anthropic } = await import('/ai/claude.js');
+    const client = new Anthropic({ apiKey: 'not-a-key', dangerouslyAllowBrowser: true, maxRetries: 1 });
+    try { await client.models.retrieve('claude-opus-5-6'); return 'took it'; } catch (err) { return err instanceof Anthropic.AuthenticationError ? 'turned down' : String(err); }
+  });
+  console.log(`\n=== Claude, with a made-up key: ${said}`);
+  if (said !== 'turned down') failed++;
 }
 await browser.close();
 server.close();
