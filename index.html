@@ -602,8 +602,10 @@
   .define-note { margin: .5rem 0 .2rem; color: var(--muted); font: .95rem/1.45 var(--serif); }
   .define-foot { display: flex; justify-content: space-between; gap: 1rem; margin-top: .6rem; padding-top: .45rem; border-top: 1px solid var(--rule); font-size: .75rem; color: var(--muted); }
   .define-foot a { color: var(--accent); }
-  .define-foot[hidden] { display: none; }
+  .define-foot[hidden], .define-foot span:empty { display: none; }
   .define-foot button { border: 0; padding: 0; background: none; color: var(--accent); font: inherit; }
+  #summarise-btn, #translate-btn { position: relative; }
+  #summarise-btn::after, #translate-btn::after { content: ""; position: absolute; inset: -.6rem -.5rem; } /* easier to hit with a finger */
   /* A sentence selected: the card shows it, then its translation. */
   .define.text .define-word {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
@@ -779,7 +781,6 @@
         <button class="mark-tool" id="save-word" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z"/></svg><span></span></button>
         <button class="mark-tool" id="mark-note-btn" type="button">Note</button>
         <button class="mark-tool" id="copy-btn" type="button">Copy</button>
-        <button class="mark-tool" id="summarise-btn" type="button" hidden>Summarise</button>
         <button class="mark-tool danger" id="mark-delete" type="button" hidden>Delete</button>
       </div>
       <textarea class="mark-note" id="mark-note" placeholder="Add a note" aria-label="Your note" hidden></textarea>
@@ -788,7 +789,7 @@
         <div class="translation-head"><span class="translation-label">Translation</span><button class="hear" id="hear-translation" type="button" aria-label="Hear the translation" title="Hear the translation" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.3v5.4h3.4l4.8 4.4V4.9L7.4 9.3zM14.4 8.3a4.6 4.6 0 0 1 0 7.4l-1-1.4a2.9 2.9 0 0 0 0-4.6zM16.7 5.4a8.2 8.2 0 0 1 0 13.2l-1-1.4a6.5 6.5 0 0 0 0-10.4z"/></svg></button><button class="translation-lang" id="translation-lang" type="button" aria-label="Language to translate into"></button></div>
         <p class="translation-text" id="translation-text" dir="auto"></p>
       </div>
-      <div class="define-foot" id="define-foot"><span id="define-source">WordNet 3.1</span><button id="translate-btn" type="button">Translate</button><a id="define-more" target="_blank" rel="noopener noreferrer">More on Wiktionary</a></div>
+      <div class="define-foot" id="define-foot"><span id="define-source">WordNet 3.1</span><button id="summarise-btn" type="button" hidden>Summarise</button><button id="translate-btn" type="button">Translate</button><a id="define-more" target="_blank" rel="noopener noreferrer">More on Wiktionary</a></div>
     </section>
     <section class="define summary" id="summary" aria-labelledby="summary-title" hidden>
       <div class="summary-head"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 4.2c.7 4.6 2.5 6.4 7.1 7.1v1.4c-4.6.7-6.4 2.5-7.1 7.1H8.8c-.7-4.6-2.5-6.4-7.1-7.1v-1.4c4.6-.7 6.4-2.5 7.1-7.1zM18.8 2.4c.35 2.1 1.15 2.9 3.2 3.2v1c-2.05.3-2.85 1.1-3.2 3.2h-1c-.3-2.1-1.1-2.9-3.2-3.2v-1c2.1-.3 2.9-1.1 3.2-3.2z"/></svg><h2 id="summary-title"><b id="summary-kind">Summary</b> <span id="summary-of"></span></h2><button class="define-close" id="summary-close" type="button" aria-label="Close">×</button></div>
@@ -3451,7 +3452,6 @@ function updateCardTools() {
   for (const dot of els.markDots) dot.setAttribute('aria-pressed', isMark && dot.dataset.color === cardMark.color);
   els.markNote.hidden = els.markDelete.hidden = !isMark;
   els.markNoteBtn.hidden = isMark;
-  els.summariseBtn.hidden = cardMode === 'word' || wordsIn(cardText) < SUMMARY_WORDS;
   updateSaveWord();
 }
 
@@ -4946,7 +4946,8 @@ function setCardFoot(mode, text) {
     els.defineMore.href = googleUrl(text, bookFrom(), translation.to);
     els.defineMore.hidden = engine === 'link';
   }
-  els.defineFoot.hidden = !els.defineSource.textContent && els.defineMore.hidden && els.translateBtn.hidden;
+  els.summariseBtn.hidden = mode === 'word' || wordsIn(text) < SUMMARY_WORDS;
+  els.defineFoot.hidden = !els.defineSource.textContent && els.defineMore.hidden && els.translateBtn.hidden && els.summariseBtn.hidden;
 }
 
 function refreshCard() {
@@ -5483,7 +5484,7 @@ function openSummarisers(forKey = false) {
   els.summaryKeyInput.value = '';
   keyStatus('');
   renderSummarisers();
-  browserSummary.check().then(renderSummarisers);
+  browserSummary.check().then(renderSummarisers).then(() => { if (keyAsked) els.summaryKey.scrollIntoView({ block: 'nearest' }); });
   if (!els.summarisers.matches(':popover-open')) els.summarisers.showPopover();
   if (forKey && matchMedia('(pointer: fine)').matches) els.summaryKeyInput.focus();
 }
