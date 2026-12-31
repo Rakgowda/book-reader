@@ -363,7 +363,11 @@ if (!release) await part('Writing with a pen', async () => {
   const [a, b] = await spot(.8, .4), [c] = await spot(.2, .4);
   shell(`input swipe ${a} ${b} ${c} ${b} 150`);
   check('a finger still turns the page', await until(OPEN + ` && currentPage === ${page + 1}`, 5), await run('return [currentPage, ink.list.length]'));
-  await run('turnPage(-1)');
+  // Quickly, one after the other: back, on, and on again with a tap at the edge
+  const [d] = await spot(.96, .4);
+  shell(`input swipe ${c} ${b} ${a} ${b} 120; input swipe ${a} ${b} ${c} ${b} 120; input tap ${d} ${b}`);
+  check('so do quick swipes and a tap', await until(OPEN + ` && currentPage === ${page + 2}`, 6), await run('return [currentPage, ink.list.length]'));
+  await run(`turnPage(-1); turnPage(-1)`);
   await until(OPEN + ` && currentPage === ${page}`);
   await run('pressPen(); setToc(true)');
   await run('document.querySelector("[data-panel=notes]").click()');

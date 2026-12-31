@@ -3720,10 +3720,15 @@ function placeInk(view, item) {
 
 // On a PDF's page.
 function placeOnPage(doc, n) {
-  const full = doc.getElementById(`page-${n}`)?.querySelector('.reader-pdf-full');
-  if (!full) return null;
-  const rect = full.getBoundingClientRect();
-  return { full, rect, x: rect.left + doc.scrollingElement.scrollLeft, y: rect.top, unit: rect.width / (PDF_EMS * INK_EM), page: (n - 1) % PDF_PAGES_PER_FILE };
+  const sheet = doc.getElementById(`page-${n}`)?.firstElementChild;
+  if (!sheet) return null;
+  // Worked out from the part that's shown: when the whole is taller than the screen, older
+  // browsers (Chrome 133) take it to go on in the next column, and say it's somewhere else.
+  const rect = sheet.getBoundingClientRect(), [cx, cy, cw, ch] = ['--cx', '--cy', '--cw', '--ch'].map((name, i) => { const v = parseFloat(sheet.style.getPropertyValue(name)); return Number.isFinite(v) ? v : +(i > 1); });
+  return {
+    full: sheet.firstElementChild, x: rect.left + doc.scrollingElement.scrollLeft - rect.width * cx / cw, y: rect.top - rect.height * cy / ch,
+    unit: rect.width / cw / (PDF_EMS * INK_EM), page: (n - 1) % PDF_PAGES_PER_FILE,
+  };
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
